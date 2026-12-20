@@ -1109,7 +1109,7 @@
 .home-hero-actions{display:flex;gap:10px;flex-wrap:wrap}
 .home-hero-actions a{text-decoration:none}
 .home-section{margin-bottom:28px}
-.home-section-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+.home-section-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px;flex-wrap:wrap}
 .home-section-head h3{margin:0;font-size:1.25rem}
 .home-more-link{color:var(--red-primary);text-decoration:none;font-weight:600}
 .home-more-link:hover{color:var(--red-hover)}
@@ -1138,6 +1138,7 @@
 .show-card-meta{color:var(--text-secondary);font-size:.85rem}
 @media (max-width:640px){.home-hero-title{font-size:1.4rem}.home-hero{padding:20px}}
 .promo-lead{color:var(--text-secondary);margin:0 0 16px}
+.ple-year-filter{background:var(--bg-main);border:1px solid var(--border-color);color:var(--text-primary);padding:6px 10px;border-radius:8px;font-size:.9rem;font-family:inherit;outline:none;cursor:pointer}
 .shows-subhead{font-size:1.05rem}
 </style>
 </head>
@@ -3378,9 +3379,10 @@ const WMD_CRITERIA_FIELDS = [
         ];
         const WEEKLY_SHOW_NAMES = ['Raw', 'SmackDown', 'NXT'];
 
-        function showStats() {
+        function showStats(year) {
             const stats = {};
             allMatches.forEach(function (m) {
+                if (year && String(m.match_date || '').slice(0, 4) !== String(year)) return;
                 const name = String(m.show_name || '').trim();
                 if (!name) return;
                 if (!stats[name]) stats[name] = { name: name, count: 0, lastDate: '' };
@@ -3425,12 +3427,28 @@ const WMD_CRITERIA_FIELDS = [
             const weeklyCards = promo.weekly.map(function (name) {
                 return showCardHtml(name, stats[name], 'index.html?view=list&show=' + encodeURIComponent(name));
             }).join('');
-            const pleShows = Object.keys(stats)
+            const pleYearRaw = String(urlParams.get('year') || '');
+            const pleYear = /^\d{4}$/.test(pleYearRaw) ? pleYearRaw : '';
+            const pleStats = pleYear ? showStats(pleYear) : stats;
+            const pleShows = Object.keys(pleStats)
                 .filter(function (name) { return WEEKLY_SHOW_NAMES.indexOf(name) === -1; })
-                .sort(function (a, b) { return String(stats[b].lastDate).localeCompare(String(a.lastDate)); });
+                .sort(function (a, b) { return String(pleStats[b].lastDate).localeCompare(String(pleStats[a].lastDate)); });
             const pleCards = pleShows.map(function (name) {
-                return showCardHtml(name, stats[name], 'index.html?view=list&show=' + encodeURIComponent(name));
+                return showCardHtml(name, pleStats[name], 'index.html?view=list&show=' + encodeURIComponent(name));
             }).join('');
+
+            const pleYearSet = {};
+            for (let y = new Date().getFullYear() + 10; y >= 2000; y--) pleYearSet[String(y)] = true;
+            allMatches.forEach(function (m) {
+                const y = String(m.match_date || '').slice(0, 4);
+                if (/^\d{4}$/.test(y)) pleYearSet[y] = true;
+            });
+            const pleYearOptions = Object.keys(pleYearSet)
+                .sort(function (a, b) { return Number(b) - Number(a); })
+                .map(function (y) { return '<option value="' + y + '"' + (pleYear === y ? ' selected' : '') + '>' + y + '</option>'; })
+                .join('');
+            const pleYearFilterHtml = '<select id="pleYearFilter" class="ple-year-filter" title="Показать PLE за выбранный год">' +
+                '<option value=""' + (!pleYear ? ' selected' : '') + '>Все годы</option>' + pleYearOptions + '</select>';
 
             wrap.innerHTML =
                 '<div class="home-section-head"><h3>' + escapeHtml(promo.name) + '</h3>' +
@@ -3438,7 +3456,16 @@ const WMD_CRITERIA_FIELDS = [
                 '<p class="promo-lead">Еженедельные шоу и премиум-ивенты (PLE).</p>' +
                 '<div class="home-section-head"><h3 class="shows-subhead">Еженедельные шоу</h3></div>' +
                 '<div class="shows-grid">' + weeklyCards + '</div>' +
-                (pleCards ? '<div class="home-section-head" style="margin-top:22px"><h3 class="shows-subhead">PLE и специальные шоу</h3></div><div class="shows-grid">' + pleCards + '</div>' : '');
+                '<div class="home-section-head" style="margin-top:22px"><h3 class="shows-subhead">PLE и специальные шоу</h3>' + pleYearFilterHtml + '</div>' +
+                (pleCards ? '<div class="shows-grid">' + pleCards + '</div>' : (pleYear ? '<div class="empty-state">В ' + escapeHtml(pleYear) + ' году PLE пока нет.</div>' : ''));
+
+            const pleYearFilter = document.getElementById('pleYearFilter');
+            if (pleYearFilter) {
+                pleYearFilter.addEventListener('change', function () {
+                    const y = pleYearFilter.value;
+                    window.location.href = 'index.html?view=shows&promo=' + encodeURIComponent(promo.id) + (y ? '&year=' + encodeURIComponent(y) : '');
+                });
+            }
         }
 
         function populateShowFilter(matches) {
