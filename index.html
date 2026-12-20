@@ -2185,12 +2185,12 @@
             if (state.op === 'select') {
                 params.push('select=' + encodeURIComponent(state.columns || '*'));
             } else if (state.op === 'insert') {
-                method = 'POST'; body = state.payload; headers['Prefer'] = 'return=minimal';
+                method = 'POST'; body = state.payload; headers['Prefer'] = state.returning ? 'return=representation' : 'return=minimal';
             } else if (state.op === 'upsert') {
-                method = 'POST'; body = state.payload; headers['Prefer'] = 'resolution=merge-duplicates,return=minimal';
+                method = 'POST'; body = state.payload; headers['Prefer'] = 'resolution=merge-duplicates,' + (state.returning ? 'return=representation' : 'return=minimal');
                 if (state.onConflict) params.push('on_conflict=' + encodeURIComponent(state.onConflict));
             } else if (state.op === 'update') {
-                method = 'PATCH'; body = state.payload; headers['Prefer'] = 'return=minimal';
+                method = 'PATCH'; body = state.payload; headers['Prefer'] = state.returning ? 'return=representation' : 'return=minimal';
             } else if (state.op === 'delete') {
                 method = 'DELETE'; headers['Prefer'] = 'return=minimal';
             }
@@ -2210,7 +2210,12 @@
         function createQueryBuilder(table) {
             const state = { table: table, op: 'select', payload: null, columns: '*', filters: [], orders: [], singleMode: null, onConflict: null };
             const builder = {
-                select: function (cols) { state.op = 'select'; state.columns = cols || '*'; return builder; },
+                select: function (cols) {
+                    if (state.op === 'insert' || state.op === 'upsert' || state.op === 'update') { state.returning = true; }
+                    else { state.op = 'select'; }
+                    state.columns = cols || '*';
+                    return builder;
+                },
                 insert: function (rows) { state.op = 'insert'; state.payload = rows; return builder; },
                 update: function (obj) { state.op = 'update'; state.payload = obj; return builder; },
                 upsert: function (rows, options) { state.op = 'upsert'; state.payload = rows; state.onConflict = (options && options.onConflict) ? options.onConflict : null; return builder; },
@@ -3124,6 +3129,10 @@ const WMD_CRITERIA_FIELDS = [
             if (detailActions) {
                 detailActions.classList.toggle('hidden', !(isAdmin && currentMatchId && currentDetailMatch));
             }
+            const delBtn = document.getElementById('deleteMatchBtn');
+            if (delBtn && currentDetailMatch) {
+                delBtn.classList.toggle('hidden', isEmbeddedMatch(currentDetailMatch));
+            }
             if (isAdmin && !localWrestlerPhotosSynced) {
                 localWrestlerPhotosSynced = true;
                 syncLocalWrestlerPhotosToDb();
@@ -3303,6 +3312,16 @@ const WMD_CRITERIA_FIELDS = [
             let error = null;
             if (embeddedMatch) {
                 data = embeddedMatch;
+                try {
+                    const byKey = await supabaseClient.from('matches').select('*')
+                        .eq('match_date', embeddedMatch.match_date)
+                        .eq('show_name', embeddedMatch.show_name);
+                    if (!byKey.error && byKey.data) {
+                        const k = embeddedMatchKey(embeddedMatch);
+                        const copy = byKey.data.find(function (m) { return embeddedMatchKey(m) === k; });
+                        if (copy) data = copy;
+                    }
+                } catch (e) { /* fall back to the embedded copy */ }
             } else {
                 const result = await supabaseClient
                     .from('matches')
@@ -3323,8 +3342,9 @@ const WMD_CRITERIA_FIELDS = [
             currentDetailMatch = data;
             document.title = `${royalRumbleDisplayTitle(data) || data.participants} — WWE Match Database 2026`;
 
-            if (isAdmin && !isEmbeddedMatch(data)) {
+            if (isAdmin) {
                 document.getElementById('detailAdminActions').classList.remove('hidden');
+                document.getElementById('deleteMatchBtn').classList.toggle('hidden', isEmbeddedMatch(data));
             }
 
             const recHref = safeUrl(data.recording_url);
@@ -3844,11 +3864,22 @@ let participantsOriginalValue = '';
 
             let error = null;
             let criteriaFallbackUsed = false;
+            let savedEmbeddedCopyId = null;
+            function isUuidId(v) {
+                return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '').trim());
+            }
             async function saveMatchPayload(p) {
-                if (editingMatchId) {
+                if (editingMatchId && isUuidId(editingMatchId)) {
                     return await supabaseClient.from('matches').update(p).eq('id', editingMatchId);
                 }
-                return await supabaseClient.from('matches').insert([p]);
+                // Embedded matches (id="embedded-cm-…") have no DB row, and their id is not a uuid:
+                // updating by it fails with "invalid input syntax for type uuid".
+                // Instead, saving an edit inserts a DB copy; the list merge then hides the embedded original.
+                const result = await supabaseClient.from('matches').insert([p]).select('id').single();
+                if (!result.error && result.data && result.data.id && editingMatchId && !isUuidId(editingMatchId)) {
+                    savedEmbeddedCopyId = result.data.id;
+                }
+                return result;
             }
             const firstResult = await saveMatchPayload(payload);
             error = firstResult.error;
@@ -3876,6 +3907,11 @@ let participantsOriginalValue = '';
 
             if (syncChannel) syncChannel.postMessage('updated');
 
+            if (savedEmbeddedCopyId) {
+                openMatchInSameTab(savedEmbeddedCopyId);
+                return;
+            }
+
             if (currentMatchId) {
                 await loadSingleMatch(currentMatchId);
             } else {
@@ -3885,6 +3921,10 @@ let participantsOriginalValue = '';
 
         async function handleDeleteCurrentMatch() {
             if (!isAdmin || !currentDetailMatch) return;
+            if (isEmbeddedMatch(currentDetailMatch)) {
+                showToast('Этот матч встроен в сайт и не хранится в базе: удаление недоступно. При редактировании создаётся копия в базе.');
+                return;
+            }
             const confirmed = window.confirm('Удалить этот матч из базы данных? Действие необратимо.');
             if (!confirmed) return;
 
