@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WWE Match Database 2026</title>
+    <title>WWE Match Database — архив матчей WWE</title>
     <!-- No external Supabase library: direct fetch is used below for compatibility with older Android browsers -->
     <style>
         :root {
@@ -1098,6 +1098,46 @@
             }
         }
     </style>
+<style id="home-page-styles">
+.main-nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.header-inner{flex-wrap:wrap;gap:12px}
+.nav-link{color:var(--text-primary);text-decoration:none;font-weight:600;padding:8px 14px;border:1px solid var(--border-color);border-radius:var(--radius);background:var(--bg-surface)}
+.nav-link:hover{border-color:var(--red-primary);color:#fff}
+.home-hero{background:linear-gradient(135deg,#2a0707 0%,var(--bg-surface) 55%);border:1px solid var(--border-color);border-radius:12px;padding:28px;margin-bottom:24px}
+.home-hero-title{font-size:1.8rem;margin:0 0 8px}
+.home-hero-sub{color:var(--text-secondary);margin:0 0 18px;max-width:720px}
+.home-hero-actions{display:flex;gap:10px;flex-wrap:wrap}
+.home-hero-actions a{text-decoration:none}
+.home-section{margin-bottom:28px}
+.home-section-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
+.home-section-head h3{margin:0;font-size:1.25rem}
+.home-more-link{color:var(--red-primary);text-decoration:none;font-weight:600}
+.home-more-link:hover{color:var(--red-hover)}
+.news-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.news-card{background:var(--bg-surface);border:1px solid var(--border-color);border-radius:12px;padding:16px}
+.news-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.news-tag{background:var(--red-dark);color:#fff;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;padding:3px 8px;border-radius:999px}
+.news-date{color:var(--text-muted);font-size:.82rem;white-space:nowrap}
+.news-title{margin:0 0 6px;font-size:1.02rem}
+.news-text{color:var(--text-secondary);margin:0 0 10px;font-size:.92rem}
+.news-link{color:var(--red-primary);text-decoration:none;font-weight:600}
+.recent-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.match-mini-card{display:block;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:12px;padding:14px;color:var(--text-primary);text-decoration:none}
+.match-mini-card:hover{border-color:var(--red-primary)}
+.match-mini-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px}
+.match-mini-top .show-logo{height:26px;max-width:110px;width:auto}
+.match-mini-date{color:var(--text-muted);font-size:.85rem;white-space:nowrap}
+.match-mini-title{font-weight:700;margin-bottom:4px}
+.match-mini-champ{color:var(--text-secondary);font-size:.85rem;margin-bottom:6px}
+.match-mini-ratings{display:flex;gap:6px;flex-wrap:wrap}
+.shows-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.show-card{display:block;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:12px;padding:16px;color:var(--text-primary);text-decoration:none;text-align:center}
+.show-card:hover{border-color:var(--red-primary)}
+.show-card-logo .show-logo{height:44px;max-width:180px;width:auto}
+.show-card-name{font-weight:800;font-size:1.05rem;margin:8px 0 4px}
+.show-card-meta{color:var(--text-secondary);font-size:.85rem}
+@media (max-width:640px){.home-hero-title{font-size:1.4rem}.home-hero{padding:20px}}
+</style>
 </head>
 <body>
 
@@ -1106,10 +1146,15 @@
             <a href="index.html" class="brand">
                 <span class="brand-badge">WMD</span>
                 <span>
-                    <span class="brand-title">WWE Match Database 2026</span>
-                    <span class="brand-subtitle">Фанатская база матчей WWE за 2026 год</span>
+                    <span class="brand-title">WWE Match Database</span>
+                    <span class="brand-subtitle">Архив матчей за всю историю WWE</span>
                 </span>
             </a>
+
+            <nav class="main-nav">
+                <a href="index.html" class="nav-link">Главная</a>
+                <a href="index.html?view=list" class="nav-link">Все матчи</a>
+            </nav>
 
             <div class="header-actions">
                 <span id="adminBadge" class="admin-indicator hidden">Администратор</span>
@@ -1127,7 +1172,33 @@
     <main class="container">
         <div id="configAlert" class="alert-box hidden"></div>
 
-        <section id="listView">
+        <section id="homeView" class="hidden">
+            <div class="home-hero">
+                <h2 class="home-hero-title">Архив матчей WWE за всю историю</h2>
+                <p class="home-hero-sub">Результаты шоу, оценки Cagematch и WMD, записи матчей и источники информации — по одному месту на каждый матч.</p>
+                <div class="home-hero-actions">
+                    <a class="btn btn-primary" href="index.html?view=list">Смотреть все матчи</a>
+                    <a class="btn" href="index.html?view=list&focus=search">Найти матч</a>
+                </div>
+            </div>
+
+            <div class="home-section">
+                <div class="home-section-head"><h3>Новости</h3></div>
+                <div id="newsGrid" class="news-grid"></div>
+            </div>
+
+            <div class="home-section">
+                <div class="home-section-head"><h3>Последние добавленные матчи</h3><a class="home-more-link" href="index.html?view=list">Все матчи →</a></div>
+                <div id="recentMatchesGrid" class="recent-grid"></div>
+            </div>
+
+            <div class="home-section">
+                <div class="home-section-head"><h3>Новые шоу</h3></div>
+                <div id="newShowsGrid" class="shows-grid"></div>
+            </div>
+        </section>
+
+        <section id="listView" class="hidden">
             <div class="toolbar">
                 <input id="searchInput" type="search" class="input" placeholder="Поиск по участникам, шоу, победителю, титулу...">
                 <select id="showFilter" class="select">
@@ -1181,7 +1252,7 @@
 
         <section id="detailView" class="hidden">
             <div class="detail-topbar">
-                <a href="index.html" class="btn btn-sm">← Ко всем матчам</a>
+                <a href="index.html?view=list" class="btn btn-sm">← Ко всем матчам</a>
                 <div id="detailAdminActions" class="header-actions hidden">
                     <button id="editMatchBtn" class="btn btn-primary btn-sm" type="button">Редактировать матч</button>
                     <button id="deleteMatchBtn" class="btn btn-danger btn-sm" type="button">Удалить матч</button>
@@ -1193,7 +1264,7 @@
     </main>
 
     <footer class="site-footer">
-        WWE Match Database 2026 • Фанатский проект
+        WWE Match Database • Архив матчей за всю историю • Фанатский проект
     </footer>
 
     <div id="loginModal" class="modal-backdrop hidden">
@@ -2061,8 +2132,18 @@
             {"id": "embedded-cm-152456", "match_date": "2026-12-12", "show_name": "Wrestlepalooza 2026", "participants": "CM Punk & Seth Rollins vs Carmelo Hayes & Cruz Montana", "match_type": "Tag Team Match", "championship": null, "rating_cagematch": 6.47, "rating_wmd": null, "recording_url": "https://vk.com/video-231961829_456240154?t=6029", "source_url": "https://www.cagematch.net/?id=1&nr=461547&page=3", "notes": "Предыстория: CM Punk и Seth Rollins объединились против Carmelo Hayes и Cruz Montana из The 946 на Wrestlepalooza; у ринга находились также Bronco Nima, Jaida Parker, Lucien Price и Royce Keys."},
         ];
 
+const NEWS_ITEMS = [
+            { date: '2026-12-19', tag: 'База', title: 'Матчи середины декабря уже в архиве', text: 'Добавлены шоу Raw от 14 декабря и SmackDown от 18 декабря. У всех матчей — записи VK с таймкодами начала сегментов и оценки Cagematch.' },
+            { date: '2026-12-18', tag: 'Сайт', title: 'Исправлено редактирование встроенных матчей', text: 'Ранее при сохранении оценки встроенного матча появлялась ошибка про uuid. Теперь правки встроенных матчей сохраняются в базу отдельной копией, а оригинал в списке автоматически скрывается.' },
+            { date: '2026-12-16', tag: 'Записи', title: 'Аудит таймкодов VK завершён: 146 исправлений', text: 'Мы покадрово перепроверили начало каждого сегмента на всех 114 шоу. Матчи больше не открываются посреди действия — записи стартуют с выходов участников.' },
+            { date: '2026-12-10', tag: 'PLE', title: 'WrestleMania 42 — оба дня в архиве', text: 'Все матчи главного шоу года доступны в базе, включая главные поединки обоих дней, оценки и записи с таймкодами.' },
+            { date: '2026-12-05', tag: 'PLE', title: 'Royal Rumble 2026: мужской и женский матчи', text: 'Королевские битвы в полном объёме — с таймкодами начала, оценками Cagematch и протоколами участников.', matchId: 'embedded-cm-131859' },
+            { date: '2026-11-28', tag: 'PLE', title: 'Elimination Chamber 2026 — все матчи в базе', text: 'Клеточные поединки и титульные матчи Elimination Chamber уже доступны: оценки, записи и источники по каждому матчу.' }
+        ];
+
         const urlParams = new URLSearchParams(window.location.search);
         const currentMatchId = urlParams.get('id');
+        const currentView = (!currentMatchId && urlParams.get('view') === 'list') ? 'list' : 'home';
 
         let supabaseClient = null;
         let isAdmin = false;
@@ -3120,7 +3201,7 @@ const WMD_CRITERIA_FIELDS = [
             document.getElementById('logoutBtn').classList.toggle('hidden', !user);
             document.getElementById('loginOpenBtn').classList.toggle('hidden', Boolean(user));
 
-            const showListAdminBtns = isAdmin && !currentMatchId;
+            const showListAdminBtns = isAdmin && !currentMatchId && currentView === 'list';
             document.getElementById('addMatchBtn').classList.toggle('hidden', !showListAdminBtns);
             document.getElementById('exportJsonBtn').classList.toggle('hidden', !showListAdminBtns);
             document.getElementById('importJsonBtn').classList.toggle('hidden', !showListAdminBtns);
@@ -3197,8 +3278,86 @@ const WMD_CRITERIA_FIELDS = [
                 if (!dbMatchKeys[embeddedMatchKey(m)]) allMatches.push(m);
             });
             populateShowFilter(allMatches);
+            const presetShow = urlParams.get('show');
+            if (presetShow) {
+                const sel = document.getElementById('showFilter');
+                if (sel && Array.from(sel.options).some(function (o) { return o.value === presetShow; })) sel.value = presetShow;
+            }
             renderMatchesTable();
-            revealMatchesList();
+            if (currentView === 'list') {
+                revealMatchesList();
+                if (urlParams.get('focus') === 'search') {
+                    const si = document.getElementById('searchInput');
+                    if (si) si.focus();
+                }
+            } else {
+                renderHomeSections();
+            }
+        }
+
+        function addedTimestamp(m) {
+            const t = Date.parse((m && (m.created_at || m.match_date)) || '');
+            return isNaN(t) ? 0 : t;
+        }
+
+        function renderHomeSections() {
+            const newsGrid = document.getElementById('newsGrid');
+            if (newsGrid) {
+                newsGrid.innerHTML = NEWS_ITEMS.map(function (n) {
+                    const linkHtml = n.matchId
+                        ? '<a class="news-link" href="index.html?id=' + encodeURIComponent(n.matchId) + '">Смотреть матч →</a>'
+                        : '';
+                    return '<article class="news-card">' +
+                        '<div class="news-meta"><span class="news-tag">' + escapeHtml(n.tag || '') + '</span>' +
+                        '<span class="news-date">' + escapeHtml(formatDateRu(n.date)) + '</span></div>' +
+                        '<h4 class="news-title">' + escapeHtml(n.title) + '</h4>' +
+                        '<p class="news-text">' + escapeHtml(n.text) + '</p>' + linkHtml +
+                        '</article>';
+                }).join('');
+            }
+
+            const recentGrid = document.getElementById('recentMatchesGrid');
+            if (recentGrid) {
+                const recent = allMatches.slice().sort(function (a, b) {
+                    return (addedTimestamp(b) - addedTimestamp(a)) ||
+                        String(b.match_date || '').localeCompare(String(a.match_date || ''));
+                }).slice(0, 12);
+                recentGrid.innerHTML = recent.map(function (m) {
+                    const cm = formatRating(cagematchRatingFor(m));
+                    const cmHtml = cm !== ''
+                        ? '<span class="rating-pill ' + ratingPillClass(cagematchRatingFor(m)) + '" title="Cagematch">' + escapeHtml(cm) + '</span>'
+                        : '';
+                    return '<a class="match-mini-card" href="index.html?id=' + encodeURIComponent(m.id) + '">' +
+                        '<div class="match-mini-top"><span class="match-mini-date">' + escapeHtml(formatDateRu(m.match_date)) + '</span>' + showLogoHtml(m.show_name) + '</div>' +
+                        '<div class="match-mini-title">' + escapeHtml(royalRumbleDisplayTitle(m) || m.participants || '') + '</div>' +
+                        (m.championship ? '<div class="match-mini-champ">' + escapeHtml(m.championship) + '</div>' : '') +
+                        '<div class="match-mini-ratings">' + cmHtml + wmdPillHtml(m) + '</div>' +
+                        '</a>';
+                }).join('') || '<div class="empty-state">Матчи скоро появятся.</div>';
+            }
+
+            const showsGrid = document.getElementById('newShowsGrid');
+            if (showsGrid) {
+                const byShow = {};
+                allMatches.forEach(function (m) {
+                    const name = String(m.show_name || '').trim();
+                    if (!name) return;
+                    if (!byShow[name]) byShow[name] = { name: name, lastDate: '', count: 0 };
+                    byShow[name].count += 1;
+                    if (String(m.match_date || '') > byShow[name].lastDate) byShow[name].lastDate = String(m.match_date || '');
+                });
+                const shows = Object.keys(byShow).map(function (k) { return byShow[k]; })
+                    .sort(function (a, b) { return String(b.lastDate).localeCompare(String(a.lastDate)); })
+                    .slice(0, 8);
+                showsGrid.innerHTML = shows.map(function (s) {
+                    return '<a class="show-card" href="index.html?view=list&show=' + encodeURIComponent(s.name) + '">' +
+                        '<div class="show-card-logo">' + showLogoHtml(s.name) + '</div>' +
+                        '<div class="show-card-name">' + escapeHtml(s.name) + '</div>' +
+                        '<div class="show-card-meta">последнее шоу: ' + escapeHtml(formatDateRu(s.lastDate)) + '</div>' +
+                        '<div class="show-card-meta">матчей в базе: ' + s.count + '</div>' +
+                        '</a>';
+                }).join('') || '<div class="empty-state">Шоу скоро появятся.</div>';
+            }
         }
 
         function populateShowFilter(matches) {
@@ -3340,7 +3499,7 @@ const WMD_CRITERIA_FIELDS = [
             }
 
             currentDetailMatch = data;
-            document.title = `${royalRumbleDisplayTitle(data) || data.participants} — WWE Match Database 2026`;
+            document.title = `${royalRumbleDisplayTitle(data) || data.participants} — WWE Match Database`;
 
             if (isAdmin) {
                 document.getElementById('detailAdminActions').classList.remove('hidden');
@@ -4172,8 +4331,11 @@ let participantsOriginalValue = '';
                 if (currentMatchId) {
                     document.getElementById('detailView').classList.remove('hidden');
                     await loadSingleMatch(currentMatchId);
-                } else {
+                } else if (currentView === 'list') {
                     document.getElementById('listView').classList.remove('hidden');
+                    await loadAllMatches();
+                } else {
+                    document.getElementById('homeView').classList.remove('hidden');
                     await loadAllMatches();
                 }
             } catch (err) {
@@ -4182,11 +4344,15 @@ let participantsOriginalValue = '';
                     document.getElementById('detailView').classList.remove('hidden');
                     document.getElementById('detailContent').innerHTML =
                         '<div class="empty-state">Ошибка инициализации: ' + escapeHtml(message) + '</div>';
-                } else {
+                } else if (currentView === 'list') {
                     document.getElementById('listView').classList.remove('hidden');
                     document.getElementById('matchesTbody').innerHTML = '';
                     document.getElementById('matchesCount').textContent = 'Ошибка загрузки: ' + message;
                     revealMatchesList();
+                } else {
+                    document.getElementById('homeView').classList.remove('hidden');
+                    const ng = document.getElementById('newsGrid');
+                    if (ng) ng.innerHTML = '<div class="empty-state">Ошибка загрузки: ' + escapeHtml(message) + '</div>';
                 }
                 if (window.console && window.console.error) window.console.error(err);
             }
