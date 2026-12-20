@@ -326,6 +326,12 @@
             white-space: nowrap;
         }
         .wm42-days{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:16px}
+        .wm42-videos{display:flex;flex-direction:column;gap:18px;margin-bottom:18px}
+        .wm42-show-video{background:var(--bg-surface);border:1px solid var(--border-color);border-radius:12px;padding:16px;width:100%;max-width:1024px;margin:0 auto}
+        .wm42-show-video-head{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+        .wm42-show-video-title{font-weight:800;font-size:1.05rem}
+        .wm42-show-video-link{color:var(--red-primary);text-decoration:none;font-size:.9rem}
+        .wm42-show-video-link:hover{text-decoration:underline}
         .wm42-day-card{display:block;width:100%;text-align:left;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:12px;padding:16px 18px;color:var(--text-primary);cursor:pointer;font-family:inherit}
         .wm42-day-card:hover{border-color:var(--red-primary)}
         .wm42-day-title{font-weight:800;font-size:1.05rem;margin-bottom:4px}
@@ -1260,6 +1266,7 @@
         </section>
 
         <section id="listView" class="hidden">
+            <div id="wm42Videos" class="wm42-videos hidden"></div>
             <div id="wm42Days" class="wm42-days hidden"></div>
             <div id="matchesToolbar" class="toolbar">
                 <input id="searchInput" type="search" class="input" placeholder="Поиск по участникам, шоу, победителю, титулу...">
@@ -4656,12 +4663,31 @@ const WMD_CRITERIA_FIELDS = [
         function updateWm42Toolbar(groups) {
             const toolbar = document.getElementById('matchesToolbar');
             const wrap = document.getElementById('wm42Days');
+            const videosWrap = document.getElementById('wm42Videos');
             if (!toolbar || !wrap) return;
             const active = isWm42ListMode();
             toolbar.classList.toggle('hidden', active);
             wrap.classList.toggle('hidden', !active);
+            if (videosWrap) videosWrap.classList.toggle('hidden', !active);
             if (!active) return;
             const list = groups || wm42GroupsFor(allMatches.filter(function (m) { return String(m.show_name || '').trim() === 'WrestleMania 42'; }));
+            if (videosWrap) {
+                videosWrap.innerHTML = list.map(function (g) {
+                    const first = g.matches.find(function (m) { return m.recording_url; });
+                    if (!first) return '';
+                    const baseUrl = safeUrl(first.recording_url).replace(/([?&])t=\d+(&|$)/, '$1').replace(/[?&]$/, '');
+                    if (!baseUrl) return '';
+                    return '<div class="wm42-show-video">' +
+                        '<div class="wm42-show-video-head">' +
+                        '<span class="wm42-show-video-title">Запись шоу — WrestleMania 42: ' + escapeHtml(g.label) + ' (Night ' + (g.index + 1) + ')</span>' +
+                        '<span class="wm42-day-meta">' + escapeHtml(formatDateRu(g.date)) + '</span>' +
+                        '<a class="wm42-show-video-link" href="' + escapeHtml(baseUrl) + '" target="_blank" rel="noopener noreferrer">Открыть видео ↗</a>' +
+                        '</div>' +
+                        buildRecordingEmbed(baseUrl) +
+                        '</div>';
+                }).join('');
+                videosWrap.classList.toggle('hidden', videosWrap.innerHTML.trim() === '');
+            }
             wrap.innerHTML = list.map(function (g) {
                 return '<button type="button" class="wm42-day-card" data-wm42-day="' + escapeHtml(g.date) + '">' +
                     '<div class="wm42-day-title">WrestleMania 42 — ' + escapeHtml(g.label) + ' (Night ' + (g.index + 1) + ')</div>' +
