@@ -1267,7 +1267,6 @@
 
         <section id="listView" class="hidden">
             <div id="wm42Videos" class="wm42-videos hidden"></div>
-            <div id="wm42Days" class="wm42-days hidden"></div>
             <div id="matchesToolbar" class="toolbar">
                 <input id="searchInput" type="search" class="input" placeholder="Поиск по участникам, шоу, победителю, титулу...">
                 <select id="showFilter" class="select">
@@ -4662,12 +4661,10 @@ const WMD_CRITERIA_FIELDS = [
 
         function updateWm42Toolbar(groups) {
             const toolbar = document.getElementById('matchesToolbar');
-            const wrap = document.getElementById('wm42Days');
             const videosWrap = document.getElementById('wm42Videos');
-            if (!toolbar || !wrap) return;
+            if (!toolbar) return;
             const active = isWm42ListMode();
             toolbar.classList.toggle('hidden', active);
-            wrap.classList.toggle('hidden', !active);
             if (videosWrap) videosWrap.classList.toggle('hidden', !active);
             if (!active) return;
             const list = groups || wm42GroupsFor(allMatches.filter(function (m) { return String(m.show_name || '').trim() === 'WrestleMania 42'; }));
@@ -4688,18 +4685,6 @@ const WMD_CRITERIA_FIELDS = [
                 }).join('');
                 videosWrap.classList.toggle('hidden', videosWrap.innerHTML.trim() === '');
             }
-            wrap.innerHTML = list.map(function (g) {
-                return '<button type="button" class="wm42-day-card" data-wm42-day="' + escapeHtml(g.date) + '">' +
-                    '<div class="wm42-day-title">WrestleMania 42 — ' + escapeHtml(g.label) + ' (Night ' + (g.index + 1) + ')</div>' +
-                    '<div class="wm42-day-meta">' + escapeHtml(formatDateRu(g.date)) + ' · матчей: ' + g.matches.length + '</div>' +
-                    '</button>';
-            }).join('');
-            wrap.querySelectorAll('[data-wm42-day]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    const row = document.getElementById('wm42-day-' + btn.getAttribute('data-wm42-day'));
-                    if (row) row.scrollIntoView({ block: 'start' });
-                });
-            });
         }
 
         function renderMatchesTable() {
