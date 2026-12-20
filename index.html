@@ -325,6 +325,16 @@
             font-weight: 700;
             white-space: nowrap;
         }
+        .wm42-days{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:16px}
+        .wm42-day-card{display:block;width:100%;text-align:left;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:12px;padding:16px 18px;color:var(--text-primary);cursor:pointer;font-family:inherit}
+        .wm42-day-card:hover{border-color:var(--red-primary)}
+        .wm42-day-title{font-weight:800;font-size:1.05rem;margin-bottom:4px}
+        .wm42-day-meta{color:var(--text-secondary);font-size:.9rem}
+        @media (max-width:640px){.wm42-days{grid-template-columns:1fr}}
+        .matches-table tbody tr.wm-day-row{cursor:default;background:#17171d}
+        .matches-table tbody tr.wm-day-row:hover{background:#17171d}
+        .matches-table tbody tr.wm-day-row td{font-weight:800}
+        .wm-day-row .wm-day-meta{color:var(--text-secondary);font-weight:400;margin-left:10px}
         .show-logo {
             height: 34px;
             width: auto;
@@ -1250,7 +1260,8 @@
         </section>
 
         <section id="listView" class="hidden">
-            <div class="toolbar">
+            <div id="wm42Days" class="wm42-days hidden"></div>
+            <div id="matchesToolbar" class="toolbar">
                 <input id="searchInput" type="search" class="input" placeholder="Поиск по участникам, шоу, победителю, титулу...">
                 <select id="showFilter" class="select">
                     <option value="">Все шоу</option>
@@ -4320,6 +4331,7 @@ const WMD_CRITERIA_FIELDS = [
                 const sel = document.getElementById('showFilter');
                 if (sel && Array.from(sel.options).some(function (o) { return o.value === presetShow; })) sel.value = presetShow;
             }
+            updateWm42Toolbar();
             renderMatchesTable();
             if (currentView === 'list') {
                 revealMatchesList();
@@ -4619,18 +4631,66 @@ const WMD_CRITERIA_FIELDS = [
             }
         }
 
+        function isWm42ListMode() {
+            const sel = document.getElementById('showFilter');
+            const val = ((sel && sel.value) || urlParams.get('show') || '').trim();
+            return val === 'WrestleMania 42';
+        }
+
+        function wm42DayLabel(index) {
+            return index === 0 ? 'Первый день' : (index === 1 ? 'Второй день' : 'День ' + (index + 1));
+        }
+
+        function wm42GroupsFor(matches) {
+            const byDate = {};
+            (matches || []).forEach(function (m) {
+                const d = String(m.match_date || '').trim();
+                if (!byDate[d]) byDate[d] = [];
+                byDate[d].push(m);
+            });
+            return Object.keys(byDate).sort().map(function (d, idx) {
+                return { date: d, index: idx, label: wm42DayLabel(idx), matches: byDate[d] };
+            });
+        }
+
+        function updateWm42Toolbar(groups) {
+            const toolbar = document.getElementById('matchesToolbar');
+            const wrap = document.getElementById('wm42Days');
+            if (!toolbar || !wrap) return;
+            const active = isWm42ListMode();
+            toolbar.classList.toggle('hidden', active);
+            wrap.classList.toggle('hidden', !active);
+            if (!active) return;
+            const list = groups || wm42GroupsFor(allMatches.filter(function (m) { return String(m.show_name || '').trim() === 'WrestleMania 42'; }));
+            wrap.innerHTML = list.map(function (g) {
+                return '<button type="button" class="wm42-day-card" data-wm42-day="' + escapeHtml(g.date) + '">' +
+                    '<div class="wm42-day-title">WrestleMania 42 — ' + escapeHtml(g.label) + ' (Night ' + (g.index + 1) + ')</div>' +
+                    '<div class="wm42-day-meta">' + escapeHtml(formatDateRu(g.date)) + ' · матчей: ' + g.matches.length + '</div>' +
+                    '</button>';
+            }).join('');
+            wrap.querySelectorAll('[data-wm42-day]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const row = document.getElementById('wm42-day-' + btn.getAttribute('data-wm42-day'));
+                    if (row) row.scrollIntoView({ block: 'start' });
+                });
+            });
+        }
+
         function renderMatchesTable() {
             const query = document.getElementById('searchInput').value.trim().toLowerCase();
             const selectedShow = document.getElementById('showFilter').value;
             const titleMode = document.getElementById('titleFilter').value;
             const sortMode = document.getElementById('sortSelect').value;
+            const wm42Mode = isWm42ListMode();
 
             let filtered = allMatches.filter(m => {
                 if (presetDateFilter && String(m.match_date || '') !== presetDateFilter) return false;
-                if (selectedShow && (m.show_name || '').trim() !== selectedShow) return false;
-                if (titleMode === 'titled' && !(m.championship && m.championship.trim() !== '')) return false;
+                if (wm42Mode) {
+                    if ((m.show_name || '').trim() !== 'WrestleMania 42') return false;
+                } else if (selectedShow && (m.show_name || '').trim() !== selectedShow) return false;
+                if (!wm42Mode && titleMode === 'titled' && !(m.championship && m.championship.trim() !== '')) return false;
 
-                if (query) {
+                if (!wm42Mode && query) {
                     const haystack = [
                         m.participants,
                         m.show_name,
@@ -4661,11 +4721,16 @@ const WMD_CRITERIA_FIELDS = [
                 return (b.match_date || '').localeCompare(a.match_date || '');
             });
 
+            if (wm42Mode) {
+                filtered.sort((a, b) => (a.match_date || '').localeCompare(b.match_date || ''));
+            }
+
             const tbody = document.getElementById('matchesTbody');
             const emptyState = document.getElementById('emptyState');
             document.getElementById('matchesCount').textContent = 'Матчей в выборке: ' + filtered.length +
                 (presetDateFilter ? ' · выпуск от ' + formatDateRu(presetDateFilter) : '');
 
+            updateWm42Toolbar(wm42Mode ? wm42GroupsFor(filtered) : []);
             if (filtered.length === 0) {
                 tbody.innerHTML = '';
                 emptyState.classList.remove('hidden');
@@ -4674,7 +4739,7 @@ const WMD_CRITERIA_FIELDS = [
 
             emptyState.classList.add('hidden');
 
-            tbody.innerHTML = filtered.map(m => {
+            const rowHtmlFor = m => {
                 const cmFormatted = formatRating(cagematchRatingFor(m));
                 const wmdFormatted = formatRating(m.rating_wmd);
 
@@ -4691,7 +4756,16 @@ const WMD_CRITERIA_FIELDS = [
                         <td class="col-rating">${wmdHtml}</td>
                     </tr>
                 `;
-            }).join('');
+            };
+            if (wm42Mode) {
+                const groups = wm42GroupsFor(filtered);
+                tbody.innerHTML = groups.map(function (g) {
+                    const headRow = '<tr class="wm-day-row" id="wm42-day-' + escapeHtml(g.date) + '"><td colspan="6">WrestleMania 42 — ' + escapeHtml(g.label) + ' (Night ' + (g.index + 1) + ')<span class="wm-day-meta">' + escapeHtml(formatDateRu(g.date)) + ' · матчей: ' + g.matches.length + '</span></td></tr>';
+                    return headRow + g.matches.map(rowHtmlFor).join('');
+                }).join('');
+            } else {
+                tbody.innerHTML = filtered.map(rowHtmlFor).join('');
+            }
         }
 
         function openMatchInSameTab(matchId) {
