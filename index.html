@@ -1137,6 +1137,8 @@
 .show-card-name{font-weight:800;font-size:1.05rem;margin:8px 0 4px}
 .show-card-meta{color:var(--text-secondary);font-size:.85rem}
 @media (max-width:640px){.home-hero-title{font-size:1.4rem}.home-hero{padding:20px}}
+.promo-lead{color:var(--text-secondary);margin:0 0 16px}
+.shows-subhead{font-size:1.05rem}
 </style>
 </head>
 <body>
@@ -1153,6 +1155,7 @@
 
             <nav class="main-nav">
                 <a href="index.html" class="nav-link">Главная</a>
+                <a href="index.html?view=shows" class="nav-link">Все шоу</a>
                 <a href="index.html?view=list" class="nav-link">Все матчи</a>
             </nav>
 
@@ -1193,9 +1196,13 @@
             </div>
 
             <div class="home-section">
-                <div class="home-section-head"><h3>Новые шоу</h3></div>
+                <div class="home-section-head"><h3>Последние выпуски</h3></div>
                 <div id="newShowsGrid" class="shows-grid"></div>
             </div>
+        </section>
+
+        <section id="showsView" class="hidden">
+            <div id="showsContent"><div class="empty-state">Загрузка шоу…</div></div>
         </section>
 
         <section id="listView" class="hidden">
@@ -2133,17 +2140,18 @@
         ];
 
 const NEWS_ITEMS = [
-            { date: '2026-12-19', tag: 'База', title: 'Матчи середины декабря уже в архиве', text: 'Добавлены шоу Raw от 14 декабря и SmackDown от 18 декабря. У всех матчей — записи VK с таймкодами начала сегментов и оценки Cagematch.' },
-            { date: '2026-12-18', tag: 'Сайт', title: 'Исправлено редактирование встроенных матчей', text: 'Ранее при сохранении оценки встроенного матча появлялась ошибка про uuid. Теперь правки встроенных матчей сохраняются в базу отдельной копией, а оригинал в списке автоматически скрывается.' },
-            { date: '2026-12-16', tag: 'Записи', title: 'Аудит таймкодов VK завершён: 146 исправлений', text: 'Мы покадрово перепроверили начало каждого сегмента на всех 114 шоу. Матчи больше не открываются посреди действия — записи стартуют с выходов участников.' },
-            { date: '2026-12-10', tag: 'PLE', title: 'WrestleMania 42 — оба дня в архиве', text: 'Все матчи главного шоу года доступны в базе, включая главные поединки обоих дней, оценки и записи с таймкодами.' },
-            { date: '2026-12-05', tag: 'PLE', title: 'Royal Rumble 2026: мужской и женский матчи', text: 'Королевские битвы в полном объёме — с таймкодами начала, оценками Cagematch и протоколами участников.', matchId: 'embedded-cm-131859' },
-            { date: '2026-11-28', tag: 'PLE', title: 'Elimination Chamber 2026 — все матчи в базе', text: 'Клеточные поединки и титульные матчи Elimination Chamber уже доступны: оценки, записи и источники по каждому матчу.' }
+            { date: '2026-12-20', tag: 'Слухи', title: 'WWE и Marvel обсуждают второй Worlds Collide в декабре 2027', text: 'По слухам, компании обсуждают ещё одно совместное шоу под релиз «Avengers: Secret Wars». ESPN после недавнего Worlds Collide: Doomsday уже заявляла, что задумка — «подготовка ко многим подобным проектам».', url: 'https://khelnow.com/wwe/wwe-rumor-roundup-december-20-202612' },
+            { date: '2026-12-20', tag: 'Слухи', title: 'Брейккер должен был выиграть титул у Панка в начале 2026', text: 'По данным Meltzer, WWE планировала отдать Брону Брейккеру мировой титул в бою с CM Punk в начале года, но в итоге выбрала линию Панк — Рейнс к WrestleMania 42.', url: 'https://khelnow.com/wwe/wwe-rumor-roundup-december-20-202612' },
+            { date: '2026-12-19', tag: 'Слухи', title: 'Судьба The Vision после смерти Бронсона Рида', text: 'Будущее группировки под сомнением: по слухам, WWE обсуждает распад The Vision и отдельный одиночный план для Брона Брейккера. Пока никто из участников не анонсируется на ближайшие шоу.', url: 'https://khelnow.com/wwe/wwe-rumor-roundup-december-19-202612' },
+            { date: '2026-12-19', tag: 'Слухи', title: 'Возвращения января: Оба Феми и Коди Роудс в NXT', text: 'Оба Феми, отсутствовавший на ТВ после трагедии с Бронсоном Ридом, анонсирован на Raw 11 января в Чикаго — камбэк могут связать с билдом к Royal Rumble. А Коди Роудс, по слухам, проведёт матч в NXT 5 января в паре с Зиллой Фату.', url: 'https://khelnow.com/wwe/wwe-rumor-roundup-december-19-202612' },
+            { date: '2026-12-18', tag: 'Новости', title: 'Raw в конце года начнётся на час раньше', text: 'Выпуски Raw 21 и 28 декабря на Netflix стартуют в 19:00 ET вместо обычного времени. Рождественский и новогодний SmackDown запишут после этих Raw, чтобы команда провела праздники с семьями.', url: 'https://www.ewrestlingnews.com/news/wwe/wwe-raw-start-time-change-december-2026' },
+            { date: '2026-12-17', tag: 'Слухи', title: 'Споры вокруг голосования John Cena Classic', text: 'Победы Келани Джордан и Зиллы Фату в первом John Cena Classic вызвали вопросы о честности фанатского голосования в соцсетях. WWE утверждает, что голосование было настоящим, и уже планирует второй турнир в декабре 2027.', url: 'https://khelnow.com/wwe/wwe-rumor-roundup-december-17-202612' }
         ];
 
         const urlParams = new URLSearchParams(window.location.search);
         const currentMatchId = urlParams.get('id');
-        const currentView = (!currentMatchId && urlParams.get('view') === 'list') ? 'list' : 'home';
+        const currentView = currentMatchId ? 'home' : (urlParams.get('view') === 'list' ? 'list' : (urlParams.get('view') === 'shows' ? 'shows' : 'home'));
+        let presetDateFilter = urlParams.get('date') || null;
 
         let supabaseClient = null;
         let isAdmin = false;
@@ -3290,6 +3298,8 @@ const WMD_CRITERIA_FIELDS = [
                     const si = document.getElementById('searchInput');
                     if (si) si.focus();
                 }
+            } else if (currentView === 'shows') {
+                renderShowsPage();
             } else {
                 renderHomeSections();
             }
@@ -3306,7 +3316,7 @@ const WMD_CRITERIA_FIELDS = [
                 newsGrid.innerHTML = NEWS_ITEMS.map(function (n) {
                     const linkHtml = n.matchId
                         ? '<a class="news-link" href="index.html?id=' + encodeURIComponent(n.matchId) + '">Смотреть матч →</a>'
-                        : '';
+                        : (n.url ? '<a class="news-link" href="' + escapeHtml(n.url) + '" target="_blank" rel="noopener noreferrer">Читать источник ↗</a>' : '');
                     return '<article class="news-card">' +
                         '<div class="news-meta"><span class="news-tag">' + escapeHtml(n.tag || '') + '</span>' +
                         '<span class="news-date">' + escapeHtml(formatDateRu(n.date)) + '</span></div>' +
@@ -3338,26 +3348,94 @@ const WMD_CRITERIA_FIELDS = [
 
             const showsGrid = document.getElementById('newShowsGrid');
             if (showsGrid) {
-                const byShow = {};
+                const byEpisode = {};
                 allMatches.forEach(function (m) {
                     const name = String(m.show_name || '').trim();
-                    if (!name) return;
-                    if (!byShow[name]) byShow[name] = { name: name, lastDate: '', count: 0 };
-                    byShow[name].count += 1;
-                    if (String(m.match_date || '') > byShow[name].lastDate) byShow[name].lastDate = String(m.match_date || '');
+                    const date = String(m.match_date || '').trim();
+                    if (!name || !date) return;
+                    const key = name + '|' + date;
+                    if (!byEpisode[key]) byEpisode[key] = { name: name, date: date, count: 0 };
+                    byEpisode[key].count += 1;
                 });
-                const shows = Object.keys(byShow).map(function (k) { return byShow[k]; })
-                    .sort(function (a, b) { return String(b.lastDate).localeCompare(String(a.lastDate)); })
+                const episodes = Object.keys(byEpisode).map(function (k) { return byEpisode[k]; })
+                    .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)) || a.name.localeCompare(b.name); })
                     .slice(0, 8);
-                showsGrid.innerHTML = shows.map(function (s) {
-                    return '<a class="show-card" href="index.html?view=list&show=' + encodeURIComponent(s.name) + '">' +
-                        '<div class="show-card-logo">' + showLogoHtml(s.name) + '</div>' +
-                        '<div class="show-card-name">' + escapeHtml(s.name) + '</div>' +
-                        '<div class="show-card-meta">последнее шоу: ' + escapeHtml(formatDateRu(s.lastDate)) + '</div>' +
-                        '<div class="show-card-meta">матчей в базе: ' + s.count + '</div>' +
+                showsGrid.innerHTML = episodes.map(function (ep) {
+                    return '<a class="show-card" href="index.html?view=list&show=' + encodeURIComponent(ep.name) + '&date=' + encodeURIComponent(ep.date) + '">' +
+                        '<div class="show-card-logo">' + showLogoHtml(ep.name) + '</div>' +
+                        '<div class="show-card-name">' + escapeHtml(ep.name) + '</div>' +
+                        '<div class="show-card-meta">выпуск: ' + escapeHtml(formatDateRu(ep.date)) + '</div>' +
+                        '<div class="show-card-meta">матчей: ' + ep.count + '</div>' +
                         '</a>';
-                }).join('') || '<div class="empty-state">Шоу скоро появятся.</div>';
+                }).join('') || '<div class="empty-state">Выпуски скоро появятся.</div>';
             }
+        }
+
+        const PROMOTIONS = [
+            { id: 'wwe', name: 'WWE', weekly: ['Raw', 'SmackDown', 'NXT'] }
+        ];
+        const WEEKLY_SHOW_NAMES = ['Raw', 'SmackDown', 'NXT'];
+
+        function showStats() {
+            const stats = {};
+            allMatches.forEach(function (m) {
+                const name = String(m.show_name || '').trim();
+                if (!name) return;
+                if (!stats[name]) stats[name] = { name: name, count: 0, lastDate: '' };
+                stats[name].count += 1;
+                if (String(m.match_date || '') > stats[name].lastDate) stats[name].lastDate = String(m.match_date || '');
+            });
+            return stats;
+        }
+
+        function showCardHtml(name, meta, href) {
+            const hasLogo = Boolean(SHOW_LOGOS[String(name || '').trim().toLowerCase()]);
+            return '<a class="show-card" href="' + href + '">' +
+                (hasLogo ? '<div class="show-card-logo">' + showLogoHtml(name) + '</div>' : '') +
+                '<div class="show-card-name">' + escapeHtml(name) + '</div>' +
+                (meta && meta.lastDate ? '<div class="show-card-meta">последний выпуск: ' + escapeHtml(formatDateRu(meta.lastDate)) + '</div>' : '') +
+                '<div class="show-card-meta">' + (meta && meta.count ? ('матчей в базе: ' + meta.count) : 'матчей пока нет') + '</div>' +
+                '</a>';
+        }
+
+        function renderShowsPage() {
+            const wrap = document.getElementById('showsContent');
+            if (!wrap) return;
+            const stats = showStats();
+            const promoId = urlParams.get('promo');
+            const promo = PROMOTIONS.find(function (p) { return p.id === promoId; }) || null;
+
+            if (!promo) {
+                wrap.innerHTML =
+                    '<div class="home-section-head"><h3>Все промоушены</h3></div>' +
+                    '<p class="promo-lead">Выберите промоушен, затем — шоу или PLE.</p>' +
+                    '<div class="shows-grid">' + PROMOTIONS.map(function (p) {
+                        return '<a class="show-card" href="index.html?view=shows&promo=' + encodeURIComponent(p.id) + '">' +
+                            '<div class="show-card-name">' + escapeHtml(p.name) + '</div>' +
+                            '<div class="show-card-meta">шоу в базе: ' + Object.keys(stats).length + '</div>' +
+                            '<div class="show-card-meta">матчей в базе: ' + allMatches.length + '</div>' +
+                            '</a>';
+                    }).join('') + '</div>';
+                return;
+            }
+
+            const weeklyCards = promo.weekly.map(function (name) {
+                return showCardHtml(name, stats[name], 'index.html?view=list&show=' + encodeURIComponent(name));
+            }).join('');
+            const pleShows = Object.keys(stats)
+                .filter(function (name) { return WEEKLY_SHOW_NAMES.indexOf(name) === -1; })
+                .sort(function (a, b) { return String(stats[b].lastDate).localeCompare(String(a.lastDate)); });
+            const pleCards = pleShows.map(function (name) {
+                return showCardHtml(name, stats[name], 'index.html?view=list&show=' + encodeURIComponent(name));
+            }).join('');
+
+            wrap.innerHTML =
+                '<div class="home-section-head"><h3>' + escapeHtml(promo.name) + '</h3>' +
+                '<a class="home-more-link" href="index.html?view=shows">← Все промоушены</a></div>' +
+                '<p class="promo-lead">Еженедельные шоу и премиум-ивенты (PLE).</p>' +
+                '<div class="home-section-head"><h3 class="shows-subhead">Еженедельные шоу</h3></div>' +
+                '<div class="shows-grid">' + weeklyCards + '</div>' +
+                (pleCards ? '<div class="home-section-head" style="margin-top:22px"><h3 class="shows-subhead">PLE и специальные шоу</h3></div><div class="shows-grid">' + pleCards + '</div>' : '');
         }
 
         function populateShowFilter(matches) {
@@ -3382,6 +3460,7 @@ const WMD_CRITERIA_FIELDS = [
             const sortMode = document.getElementById('sortSelect').value;
 
             let filtered = allMatches.filter(m => {
+                if (presetDateFilter && String(m.match_date || '') !== presetDateFilter) return false;
                 if (selectedShow && (m.show_name || '').trim() !== selectedShow) return false;
                 if (titleMode === 'titled' && !(m.championship && m.championship.trim() !== '')) return false;
 
@@ -3418,7 +3497,8 @@ const WMD_CRITERIA_FIELDS = [
 
             const tbody = document.getElementById('matchesTbody');
             const emptyState = document.getElementById('emptyState');
-            document.getElementById('matchesCount').textContent = `Матчей в выборке: ${filtered.length}`;
+            document.getElementById('matchesCount').textContent = 'Матчей в выборке: ' + filtered.length +
+                (presetDateFilter ? ' · выпуск от ' + formatDateRu(presetDateFilter) : '');
 
             if (filtered.length === 0) {
                 tbody.innerHTML = '';
@@ -4290,8 +4370,12 @@ let participantsOriginalValue = '';
             document.getElementById('importFileInput').addEventListener('change', handleImportJsonFile);
 
             ['searchInput', 'showFilter', 'titleFilter', 'sortSelect'].forEach(id => {
-                document.getElementById(id).addEventListener('input', renderMatchesTable);
-                document.getElementById(id).addEventListener('change', renderMatchesTable);
+                const handler = function () {
+                    if (id === 'showFilter') presetDateFilter = null;
+                    renderMatchesTable();
+                };
+                document.getElementById(id).addEventListener('input', handler);
+                document.getElementById(id).addEventListener('change', handler);
             });
 
             const tbody = document.getElementById('matchesTbody');
@@ -4334,6 +4418,9 @@ let participantsOriginalValue = '';
                 } else if (currentView === 'list') {
                     document.getElementById('listView').classList.remove('hidden');
                     await loadAllMatches();
+                } else if (currentView === 'shows') {
+                    document.getElementById('showsView').classList.remove('hidden');
+                    await loadAllMatches();
                 } else {
                     document.getElementById('homeView').classList.remove('hidden');
                     await loadAllMatches();
@@ -4349,6 +4436,10 @@ let participantsOriginalValue = '';
                     document.getElementById('matchesTbody').innerHTML = '';
                     document.getElementById('matchesCount').textContent = 'Ошибка загрузки: ' + message;
                     revealMatchesList();
+                } else if (currentView === 'shows') {
+                    document.getElementById('showsView').classList.remove('hidden');
+                    const sc = document.getElementById('showsContent');
+                    if (sc) sc.innerHTML = '<div class="empty-state">Ошибка загрузки: ' + escapeHtml(message) + '</div>';
                 } else {
                     document.getElementById('homeView').classList.remove('hidden');
                     const ng = document.getElementById('newsGrid');
