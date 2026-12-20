@@ -2438,6 +2438,12 @@
             if (m) {
                 return '<div class="recording-embed"><iframe src="https://rutube.ru/play/embed/' + m[1] + '" title="Запись матча" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div>';
             }
+            m = url.match(/vk\.(?:com|ru)\/video(-?\d+)_(\d+)/);
+            if (m) {
+                const tm = url.match(/[?&]t=(\d+)/);
+                const embedSrc = 'https://vk.com/video_ext.php?oid=' + m[1] + '&id=' + m[2] + (tm ? '&t=' + tm[1] : '');
+                return '<div class="recording-embed"><iframe src="' + escapeHtml(embedSrc) + '" title="Запись матча" loading="lazy" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe></div>';
+            }
             return '<a class="field-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(url) + '</a>';
         }
 
