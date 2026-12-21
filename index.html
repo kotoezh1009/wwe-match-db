@@ -3482,23 +3482,33 @@ const WMD_CRITERIA_FIELDS = [
             if (wrap) wrap.classList.remove('hidden');
         }
 
-        async function loadAllMatches() {
-            const countEl = document.getElementById('matchesCount');
-            countEl.textContent = 'Загрузка матчей...';
+        function withDbTimeout(promiseLike, ms, fallback) {
+            return Promise.race([
+                Promise.resolve(promiseLike),
+                new Promise(function (resolve) { setTimeout(function () { resolve(fallback); }, ms); })
+            ]);
+        }
 
-            let { data, error } = await supabaseClient
+        function fetchAllMatchesTimed(ms) {
+            const query = supabaseClient
                 .from('matches')
                 .select('*')
                 .order('match_date', { ascending: false })
                 .order('created_at', { ascending: false });
+            return withDbTimeout(query, ms, { data: null, error: { message: 'timeout' }, timedOut: true });
+        }
 
-            if (error) {
+        async function loadAllMatches() {
+            const countEl = document.getElementById('matchesCount');
+            countEl.textContent = 'Загрузка матчей...';
+
+            const first = await fetchAllMatchesTimed(5000);
+            let data = first.data;
+            let error = first.error;
+
+            if (error && !first.timedOut) {
                 await new Promise(function (r) { setTimeout(r, 800); });
-                const retry = await supabaseClient
-                    .from('matches')
-                    .select('*')
-                    .order('match_date', { ascending: false })
-                    .order('created_at', { ascending: false });
+                const retry = await fetchAllMatchesTimed(5000);
                 if (!retry.error) { data = retry.data; error = null; }
             }
 
@@ -4914,10 +4924,11 @@ let participantsOriginalValue = '';
                 supabaseClient = createSupabaseClientShim();
                 bindEvents();
                 loadLocalWrestlerPhotoOverrides();
-                await loadWrestlerPhotoOverridesFromDb();
-                await loadShowRatingsFromDb();
-
-                const sessionResult = await supabaseClient.auth.getSession();
+                await Promise.all([
+                    withDbTimeout(loadWrestlerPhotoOverridesFromDb(), 3500, false),
+                    withDbTimeout(loadShowRatingsFromDb(), 3500, null)
+                ]);
+                const sessionResult = await withDbTimeout(supabaseClient.auth.getSession(), 3000, { data: { session: null } });
                 const sessionData = (sessionResult && sessionResult.data) ? sessionResult.data.session : null;
                 updateAdminUI(sessionData);
 
@@ -4964,6 +4975,6 @@ let participantsOriginalValue = '';
 
         initApp();
     </script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6d4a34a78e4ecc2',t:'MTc5NzgzMjUyNg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6d4a34a78e4ecc2',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6d4b8acae06ecc2',t:'MTc5NzgzMzQwMg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6d4b8acae06ecc2',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
 
