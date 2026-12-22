@@ -5407,7 +5407,14 @@ let participantsOriginalValue = '';
 
         async function handleMatchFormSubmit(e) {
             e.preventDefault();
-            if (!isAdmin) return;
+            if (!isAdmin) {
+                showToast('Сохранение недоступно: войдите в аккаунт администратора и откройте редактирование заново.');
+                return;
+            }
+            if (!supabaseClient) {
+                showToast('Не удалось подключиться к базе данных. Обновите страницу и войдите в аккаунт администратора снова.');
+                return;
+            }
 
             let payload;
             let wmdCriteria = { values: {}, count: 0, average: null };
@@ -5441,6 +5448,10 @@ let participantsOriginalValue = '';
             }
 
             const saveBtn = document.getElementById('matchSaveBtn');
+            if (!saveBtn) {
+                showToast('Не найдена кнопка сохранения. Закройте форму и откройте её заново.');
+                return;
+            }
             saveBtn.disabled = true;
 
             let error = null;
@@ -5573,9 +5584,13 @@ let participantsOriginalValue = '';
                 WMD_CRITERIA_FIELDS.forEach(function (field) {
                     delete fallbackPayload[field.key];
                 });
-                const retryResult = await saveWithTimeout(fallbackPayload);
-                error = retryResult.error;
-                criteriaFallbackUsed = !error;
+                try {
+                    const retryResult = await saveWithTimeout(fallbackPayload);
+                    error = retryResult.error;
+                    criteriaFallbackUsed = !error;
+                } catch (retryErr) {
+                    error = { message: (retryErr && retryErr.message) ? retryErr.message : String(retryErr) };
+                }
             }
 
             saveBtn.disabled = false;
