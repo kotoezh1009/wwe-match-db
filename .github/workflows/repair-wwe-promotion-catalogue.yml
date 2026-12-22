@@ -1,0 +1,31 @@
+name: Repair WWE promotion catalogue loading
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/repair-wwe-promotion-catalogue.py'
+      - '.github/workflows/repair-wwe-promotion-catalogue.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Repair promotion matching
+        run: python scripts/repair-wwe-promotion-catalogue.py
+      - name: Commit patch
+        run: |
+          if git diff --quiet; then
+            echo "No changes needed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Fix WWE promotion catalogue matching"
+          git push
