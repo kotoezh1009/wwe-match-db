@@ -1,0 +1,35 @@
+name: Host Night of Champions 2025 mini logo locally
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/host-noc2025-logo.yml'
+permissions:
+  contents: write
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: host-noc2025-logo
+  cancel-in-progress: false
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download logo and update local asset path
+        run: python3 scripts/host-noc2025-logo.py
+      - name: Commit local image and index update
+        run: |
+          if git diff --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets/wrestlers/night-of-champions-2025.jpg
+          git commit -m "Host Night of Champions 2025 logo locally"
+          git push
