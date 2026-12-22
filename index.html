@@ -4615,7 +4615,14 @@ const WMD_CRITERIA_FIELDS = [
             container.innerHTML = '<div class="empty-state">Загрузка карточки матча...</div>';
 
             const embeddedMatch = embeddedMatchById(matchId);
-            const cachedRow = fallbackRow || recentSavedMatches[String(matchId)] || null;
+            // Карточка может открываться в новой вкладке, где recentSavedMatches пуст.
+            // Используем общий кэш списка матчей как резервный источник по ID.
+            const cachedRows = readMatchesCache() || [];
+            const cachedRow = fallbackRow
+                || recentSavedMatches[String(matchId)]
+                || cachedRows.find(function (m) { return String(m.id) === String(matchId); })
+                || (allMatches || []).find(function (m) { return String(m.id) === String(matchId); })
+                || null;
             let data = null;
             let error = null;
             // Сразу после сохранения карточку рисуем из только что записанной строки:
@@ -4641,18 +4648,23 @@ const WMD_CRITERIA_FIELDS = [
                 } catch (e) { /* fall back to the embedded copy */ }
                 if (cachedRow) data = Object.assign({}, data, cachedRow);
             } else {
-                let result = await withDbTimeout(supabaseClient
-                    .from('matches')
-                    .select('*')
-                    .eq('id', matchId)
-                    .maybeSingle(), 5000, { data: null, error: { message: 'timeout' } });
-                if (result.error) {
-                    await new Promise(function (r) { setTimeout(r, 600); });
+                let result;
+                try {
                     result = await withDbTimeout(supabaseClient
                         .from('matches')
                         .select('*')
                         .eq('id', matchId)
-                        .maybeSingle(), 7000, { data: null, error: { message: 'timeout' } });
+                        .maybeSingle(), 9000, { data: null, error: { message: 'timeout' } });
+                    if (result.error) {
+                        await new Promise(function (r) { setTimeout(r, 800); });
+                        result = await withDbTimeout(supabaseClient
+                            .from('matches')
+                            .select('*')
+                            .eq('id', matchId)
+                            .maybeSingle(), 12000, { data: null, error: { message: 'timeout' } });
+                    }
+                } catch (e) {
+                    result = { data: null, error: { message: (e && e.message) || 'network error' } };
                 }
                 data = result.data;
                 error = result.error;
