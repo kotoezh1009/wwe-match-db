@@ -31,15 +31,19 @@ updates = {
     }
 }
 
-# Update the six embedded records without changing their identifiers or other fields.
+# Update embedded records by ID. Notes may initially be null.
 for match_id, values in updates.items():
-    pattern = re.compile(r'(\{"id":"' + re.escape(match_id) + r'".*?"rating_cagematch":)([^,]+)(,"rating_wmd":.*?,"notes":")(.*?)("\})')
-    s, count = pattern.subn(
-        lambda m: m.group(1) + values["rating"] + m.group(3) + values["notes"].replace("\\", "\\\\").replace('"', '\\"') + m.group(5),
-        s, count=1, flags=re.S
-    )
-    if count != 1:
-        raise SystemExit(f"Could not uniquely update {match_id}: {count}")
+    start = s.find('"id":"' + match_id + '"')
+    if start < 0:
+        raise SystemExit(f"Missing {match_id}")
+    end = s.find('}', start)
+    record = s[start:end + 1]
+    record, c1 = re.subn(r'"rating_cagematch":[^,]+', '"rating_cagematch":' + values["rating"], record, count=1)
+    note_json = '"' + values["notes"].replace("\\", "\\\\").replace('"', '\\"') + '"'
+    record, c2 = re.subn(r'"notes":(?:null|".*?")', '"notes":' + note_json, record, count=1, flags=re.S)
+    if c1 != 1 or c2 != 1:
+        raise SystemExit(f"Could not update {match_id}: rating={c1}, notes={c2}")
+    s = s[:start] + record + s[end + 1:]
 
 # Apply the editorial metadata to rows loaded from Supabase as well as the embedded fallback.
 anchor = "            populateShowFilter(allMatches);"
