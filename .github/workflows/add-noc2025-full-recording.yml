@@ -1,6 +1,10 @@
 name: Add Night of Champions 2025 full-show recording
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/add-noc2025-full-recording.yml'
 permissions:
   contents: write
 jobs:
