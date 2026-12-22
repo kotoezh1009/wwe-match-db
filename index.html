@@ -4390,7 +4390,11 @@ const WMD_CRITERIA_FIELDS = [
             const cachedRow = fallbackRow || recentSavedMatches[String(matchId)] || null;
             let data = null;
             let error = null;
-            if (embeddedMatch) {
+            // Сразу после сохранения карточку рисуем из только что записанной строки:
+            // без повторного запроса, чтобы не показать старое значение и не упасть в «не удалось загрузить».
+            if (fallbackRow) {
+                data = fallbackRow;
+            } else if (embeddedMatch) {
                 data = embeddedMatch;
                 try {
                     const byKey = await withDbTimeout(supabaseClient.from('matches').select('*')
@@ -5049,17 +5053,49 @@ let participantsOriginalValue = '';
             function isUuidId(v) {
                 return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v || '').trim());
             }
+            function sameFieldValue(a, b) {
+                if (a === undefined) a = null;
+                if (b === undefined) b = null;
+                if (a === b) return true;
+                if (a === null || b === null) return false;
+                if (typeof a === 'number' || typeof b === 'number') {
+                    const na = Number(a), nb = Number(b);
+                    if (!isNaN(na) && !isNaN(nb)) return Math.abs(na - nb) < 0.005;
+                }
+                return String(a).trim() === String(b).trim();
+            }
+            function rowMatchesPayload(row, payload) {
+                if (!row) return false;
+                const keys = Object.keys(payload || {});
+                for (let i = 0; i < keys.length; i++) {
+                    if (!sameFieldValue(row[keys[i]], payload[keys[i]])) return false;
+                }
+                return true;
+            }
+            // Ответ PATCH/INSERT с return=representation может прийти пустым, если SELECT-политика
+            // не отдаёт строку роли authenticated. Тогда проверяем результат публичным чтением.
+            async function readRowPublic(id) {
+                try {
+                    const r = await supabaseClient.from('matches').select('*').eq('id', id).maybeSingle();
+                    return (!r.error && r.data) ? r.data : null;
+                } catch (_) { return null; }
+            }
             async function saveMatchPayload(p) {
                 if (editingMatchId && isUuidId(editingMatchId)) {
                     // return=representation: при отказе RLS PostgREST отвечает 200 с ПУСТЫМ массивом,
                     // то есть «успех» без записи. Пустой ответ = ошибка, иначе UI врёт «сохранено».
                     const upd = await supabaseClient.from('matches').update(p).eq('id', editingMatchId).select('*');
                     if (upd.error) return upd;
-                    if (!Array.isArray(upd.data) || upd.data.length !== 1) {
-                        return { data: null, error: { message: 'Изменения не записаны: база не обновила строку (нет прав на UPDATE в таблице matches или строка удалена).' } };
+                    if (Array.isArray(upd.data) && upd.data.length === 1) {
+                        savedRow = upd.data[0];
+                        return { data: savedRow, error: null };
                     }
-                    savedRow = upd.data[0];
-                    return { data: savedRow, error: null };
+                    const reread = await readRowPublic(editingMatchId);
+                    if (rowMatchesPayload(reread, p)) {
+                        savedRow = reread;
+                        return { data: savedRow, error: null };
+                    }
+                    return { data: null, error: { message: 'Изменения не записаны: база не обновила строку (нет прав на UPDATE в таблице matches или строка удалена).' } };
                 }
                 // Embedded matches (id="embedded-cm-…") have no DB row, and their id is not a uuid:
                 // updating by it fails with "invalid input syntax for type uuid".
@@ -5078,12 +5114,18 @@ let participantsOriginalValue = '';
                             if (copy && copy.id) {
                                 const updated = await supabaseClient.from('matches').update(p).eq('id', copy.id).select('*');
                                 if (updated.error) return updated;
-                                if (!Array.isArray(updated.data) || updated.data.length !== 1) {
-                                    return { data: null, error: { message: 'Изменения не записаны: база не обновила строку (нет прав на UPDATE в таблице matches или строка удалена).' } };
+                                if (Array.isArray(updated.data) && updated.data.length === 1) {
+                                    savedEmbeddedCopyId = copy.id;
+                                    savedRow = updated.data[0];
+                                    return { data: savedRow, error: null };
                                 }
-                                savedEmbeddedCopyId = copy.id;
-                                savedRow = updated.data[0];
-                                return { data: savedRow, error: null };
+                                const rereadCopy = await readRowPublic(copy.id);
+                                if (rowMatchesPayload(rereadCopy, p)) {
+                                    savedEmbeddedCopyId = copy.id;
+                                    savedRow = rereadCopy;
+                                    return { data: savedRow, error: null };
+                                }
+                                return { data: null, error: { message: 'Изменения не записаны: база не обновила строку (нет прав на UPDATE в таблице matches или строка удалена).' } };
                             }
                         }
                     } catch (_) { /* нет доступа к списку — пробуем обычную вставку */ }
@@ -5092,6 +5134,24 @@ let participantsOriginalValue = '';
                 if (!result.error && result.data && result.data.id) {
                     savedRow = result.data;
                     if (editingMatchId && !isUuidId(editingMatchId)) savedEmbeddedCopyId = result.data.id;
+                    return result;
+                }
+                // Вставка могла пройти, но representation отфильтрован RLS — ищем строку публичным чтением.
+                if (result.error && /expected a single row, got 0/i.test(String(result.error.message || ''))) {
+                    try {
+                        const probe = await supabaseClient.from('matches').select('*')
+                            .eq('match_date', p.match_date)
+                            .eq('show_name', p.show_name)
+                            .order('created_at', { ascending: false });
+                        if (!probe.error && Array.isArray(probe.data)) {
+                            const hit = probe.data.find(function (m) { return rowMatchesPayload(m, p); });
+                            if (hit) {
+                                savedRow = hit;
+                                if (editingMatchId && !isUuidId(editingMatchId)) savedEmbeddedCopyId = hit.id;
+                                return { data: hit, error: null };
+                            }
+                        }
+                    } catch (_) {}
                 }
                 return result;
             }
