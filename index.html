@@ -3062,6 +3062,12 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             return '<img loading="lazy" decoding="async" class="show-logo ' + (extraClass || '') + '" src="' + src + '" alt="' + escapeHtml(rawText) + '" title="' + escapeHtml(rawText) + '">';
         }
 
+        // Логотип в карточке матча определяется промоушеном, а не названием шоу.
+        function promotionLogoHtml(match, extraClass) {
+            const promotionId = promotionIdForMatch(match);
+            return showLogoHtml(promotionId, extraClass);
+        }
+
         const WRESTLER_PHOTO_OVERRIDES_KEY = 'wmd_wrestler_photo_overrides_v1';
         let wrestlerPhotoOverrides = {};
         let wrestlerPhotoDeleted = {};
@@ -4137,7 +4143,7 @@ const WMD_CRITERIA_FIELDS = [
                         ? '<span class="rating-pill ' + ratingPillClass(cagematchRatingFor(m)) + '" title="Cagematch">' + escapeHtml(cm) + '</span>'
                         : '';
                     return '<a class="match-mini-card" href="index.html?id=' + encodeURIComponent(m.id) + '">' +
-                        '<div class="match-mini-top"><span class="match-mini-date">' + escapeHtml(formatDateRu(m.match_date)) + '</span>' + showLogoHtml(m.show_name) + '</div>' +
+                        '<div class="match-mini-top"><span class="match-mini-date">' + escapeHtml(formatDateRu(m.match_date)) + '</span>' + promotionLogoHtml(m) + '</div>' +
                         '<div class="match-mini-title">' + escapeHtml(royalRumbleDisplayTitle(m) || m.participants || '') + '</div>' +
                         (m.championship ? '<div class="match-mini-champ">' + escapeHtml(m.championship) + '</div>' : '') +
                         '<div class="match-mini-ratings">' + cmHtml + wmdPillHtml(m) + '</div>' +
@@ -4573,7 +4579,7 @@ const WMD_CRITERIA_FIELDS = [
                 return `
                     <tr data-id="${escapeHtml(m.id)}" tabindex="0">
                         <td class="col-date">${formatDateRu(m.match_date)}</td>
-                        <td class="col-show">${showLogoHtml(m.show_name)}</td>
+                        <td class="col-show">${promotionLogoHtml(m)}</td>
                         <td class="col-participants">${escapeHtml(royalRumbleDisplayTitle(m) || m.participants)}</td>
                         <td class="col-title">${escapeHtml(m.championship)}</td>
                         <td class="col-rating">${cmHtml}</td>
@@ -4756,7 +4762,7 @@ const WMD_CRITERIA_FIELDS = [
 
                         <div class="card-field">
                             <span class="field-name">Шоу</span>
-                            <div class="field-value">${showLogoHtml(data.show_name)}</div>
+                            <div class="field-value">${promotionLogoHtml(data)}</div>
                         </div>
 
                         <div class="card-field">
