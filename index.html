@@ -4326,8 +4326,15 @@ const WMD_CRITERIA_FIELDS = [
 
         function promoOwnsShow(promo, showName, match) {
             if (!promo || !showName) return false;
-            if (match && match.promotion_id) return String(match.promotion_id) === String(promo.id);
-            if ((promo.weekly || []).indexOf(showName) !== -1) return true;
+            // Старые строки могут содержать promotion_id в другом регистре
+            // или устаревшее значение. Сравниваем нормализованно, а неизвестное
+            // значение классифицируем по названию шоу, чтобы WWE не пропадал из каталога.
+            const storedPromo = String(match && match.promotion_id || '').trim().toLowerCase();
+            if (storedPromo && PROMOTIONS.some(function (p) { return p.id === storedPromo; })) {
+                return storedPromo === String(promo.id).toLowerCase();
+            }
+            const normalizedShow = String(showName).trim().toLowerCase();
+            if ((promo.weekly || []).some(function (name) { return String(name).trim().toLowerCase() === normalizedShow; })) return true;
             if (promo.id === 'aew') return isAewPleShow(showName);
             if (promo.id === 'aaa') return isAaaPleShow(showName);
             if (promo.id === 'tna') return isTnaPleShow(showName);
@@ -4397,7 +4404,7 @@ const WMD_CRITERIA_FIELDS = [
         // например, Night Of Champions 2025 и Night of Champions 2026
         // должны открывать одну общую карточку серии.
         function pleFamilyKey(showName) {
-            return pleFamilyName(showName).normalize('NFKC').toLocaleLowerCase().replace(/\\s+/g, ' ').trim();
+            return pleFamilyName(showName).normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
         }
 
         function pleFamiliesFor(promo, statsMap, year) {
