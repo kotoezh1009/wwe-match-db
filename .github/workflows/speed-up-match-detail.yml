@@ -2,6 +2,10 @@ name: Speed up match detail opening
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/speed-up-match-detail.py'
+      - '.github/workflows/speed-up-match-detail.yml'
 
 permissions:
   contents: write
