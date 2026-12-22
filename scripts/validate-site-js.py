@@ -2,7 +2,7 @@
 from pathlib import Path
 import re, subprocess, sys
 html = Path("index.html").read_text(encoding="utf-8")
-blocks = re.findall(r"<script\\b[^>]*>([\\s\\S]*?)</script\\s*>", html, re.I)
+blocks = re.findall(r"<script\b[^>]*>([\s\S]*?)</script\s*>", html, re.I)
 print("Inline script blocks:", len(blocks))
 if not blocks:
     raise SystemExit("No inline scripts found")
