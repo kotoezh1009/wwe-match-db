@@ -1,0 +1,34 @@
+name: Require promotion choice and filter PLE catalogue
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/require-promotion-and-filter-ple.py'
+      - '.github/workflows/require-promotion-and-filter-ple.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Patch index.html
+        run: python scripts/require-promotion-and-filter-ple.py
+      - name: Commit patch
+        run: |
+          if git diff --quiet; then
+            echo "No changes needed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Require explicit promotion and filter PLE catalogue"
+          git push
