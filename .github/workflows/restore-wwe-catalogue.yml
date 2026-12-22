@@ -1,0 +1,24 @@
+name: Restore WWE catalogue matching
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/restore-wwe-catalogue.py'
+      - '.github/workflows/restore-wwe-catalogue.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch site safely
+        run: |
+          python3 scripts/restore-wwe-catalogue.py
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Restore WWE catalogue matching"
+          git pull --rebase origin main
+          git push
