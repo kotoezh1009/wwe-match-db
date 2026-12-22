@@ -4297,32 +4297,36 @@ const WMD_CRITERIA_FIELDS = [
         }
 
         function promotionIdForMatch(match) {
-            if (match && match.promotion_id && PROMOTIONS.some(function (p) { return p.id === String(match.promotion_id); })) {
-                return String(match.promotion_id);
+            const storedPromo = String(match && match.promotion_id || '').trim().toLowerCase();
+            if (storedPromo && PROMOTIONS.some(function (p) { return p.id === storedPromo; })) {
+                return storedPromo;
             }
             const name = String(match && match.show_name || '').trim();
             const legacy = PROMOTIONS.find(function (p) { return p.id !== 'wwe' && promoOwnsShow(p, name); });
             if (legacy) return legacy.id;
-            if (match && promoOwnsShow(PROMOTIONS.find(function (p) { return p.id === 'wwe'; }), name)) return 'wwe';
+            if (match && promoOwnsShow(PROMOTIONS.find(function (p) { return p.id === 'wwe'; }), name, match)) return 'wwe';
             return null;
         }
 
         function promoOwnsShow(promo, showName, match) {
             if (!promo || !showName) return false;
-            // Старые строки могут содержать promotion_id в другом регистре
-            // или устаревшее значение. Сравниваем нормализованно, а неизвестное
-            // значение классифицируем по названию шоу, чтобы WWE не пропадал из каталога.
+            const normalizedShow = String(showName).trim().toLowerCase();
+            const isWeekly = (promo.weekly || []).some(function (name) {
+                return String(name).trim().toLowerCase() === normalizedShow;
+            });
+            // Узнаваемые WWE-шоу должны оставаться в каталоге WWE даже если
+            // в старой строке БД ошибочно сохранён другой promotion_id.
+            if (promo.id === 'wwe' && (isWeekly || isWwePleShow(showName) || isNxtPleFamily(pleFamilyName(showName)))) return true;
+            if (isWeekly) return true;
             const storedPromo = String(match && match.promotion_id || '').trim().toLowerCase();
             if (storedPromo && PROMOTIONS.some(function (p) { return p.id === storedPromo; })) {
                 return storedPromo === String(promo.id).toLowerCase();
             }
-            const normalizedShow = String(showName).trim().toLowerCase();
-            if ((promo.weekly || []).some(function (name) { return String(name).trim().toLowerCase() === normalizedShow; })) return true;
             if (promo.id === 'aew') return isAewPleShow(showName);
             if (promo.id === 'aaa') return isAaaPleShow(showName);
             if (promo.id === 'tna') return isTnaPleShow(showName);
             if (promo.id === 'njpw') return isNjpWPleShow(showName);
-            if (promo.id === 'wwe') return isWwePleShow(showName) || isNxtPleFamily(pleFamilyName(showName));
+            if (promo.id === 'wwe') return false;
             return false;
         }
 
