@@ -4037,18 +4037,11 @@ const WMD_CRITERIA_FIELDS = [
                 if (currentView === 'list') renderMatchesTable();
             }
 
-            // Первая попытка — короткая, чтобы страница быстро показала хоть что-то.
-            const first = await fetchAllMatchesTimed(5000);
+            // Не блокируем первый показ сайта долгими повторами запроса.
+            // Через 2 секунды показываем кэш/встроенные матчи, а БД обновляем в фоне.
+            const first = await fetchAllMatchesTimed(2000);
             let data = first.data;
             let error = first.error;
-
-            if (error) {
-                // Медленная сеть: даём базе больше времени, иначе список останется
-                // на встроенных данных сайта — без оценок и правок, сохранённых в БД.
-                await new Promise(function (r) { setTimeout(r, 700); });
-                const retry = await fetchAllMatchesTimed(12000);
-                if (!retry.error) { data = retry.data; error = null; }
-            }
 
             if (error) {
                 const cachedRows = readMatchesCache();
