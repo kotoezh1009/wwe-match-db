@@ -1,0 +1,29 @@
+name: Set weekly and PLE match logos
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/apply-weekly-ple-logos.yml"
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply precise patch
+        run: |
+          python3 scripts/patch-weekly-ple-logos.py
+          git diff --check
+          if git diff --quiet -- index.html; then
+            echo "No index.html changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Use show logos for weekly shows and PLEs"
+          git push origin HEAD:main
