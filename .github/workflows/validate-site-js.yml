@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'index.html'
+      - 'index.html'
       - 'scripts/validate-site-js.py'
       - '.github/workflows/validate-site-js.yml'
   workflow_dispatch:
