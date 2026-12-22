@@ -43,3 +43,5 @@ p.write_text(s, encoding="utf-8")
 print("Normalized promotion matching and restored fallback classification for legacy WWE rows.")
 
 # Trigger a fresh run after workflow registration.
+
+# Re-run after workflow concurrency fix.
