@@ -3139,10 +3139,22 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             return '<img loading="lazy" decoding="async" class="show-logo ' + (extraClass || '') + '" src="' + src + '" alt="' + escapeHtml(rawText) + '" title="' + escapeHtml(rawText) + '">';
         }
 
-        // Логотип в карточке матча определяется промоушеном, а не названием шоу.
+        // У еженедельных шоу и PLE остаются собственные логотипы.
+        // У остальных шоу показывается логотип промоушена.
         function promotionLogoHtml(match, extraClass) {
-            const promotionId = promotionIdForMatch(match);
-            return showLogoHtml(promotionId, extraClass);
+            const showName = String(match && match.show_name || '').trim();
+            const normalizedShow = showName.toLowerCase();
+            const weeklyShows = [
+                'raw', 'monday night raw',
+                'smackdown', 'friday night smackdown',
+                'dynamite', 'collision'
+            ];
+            const hasWeeklyLogo = weeklyShows.includes(normalizedShow);
+            const hasPleLogo = !!SHOW_LOGOS[normalizedShow] && normalizedShow !== 'john cena classic';
+            if (hasWeeklyLogo || hasPleLogo) {
+                return showLogoHtml(showName, extraClass);
+            }
+            return showLogoHtml(promotionIdForMatch(match), extraClass);
         }
 
         const WRESTLER_PHOTO_OVERRIDES_KEY = 'wmd_wrestler_photo_overrides_v1';
