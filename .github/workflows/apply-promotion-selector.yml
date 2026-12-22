@@ -1,0 +1,29 @@
+name: Apply promotion selector patch
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/apply-promotion-selector.yml"
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Apply precise patch
+        run: |
+          python3 scripts/patch-promotion-selector.py
+          git diff --check
+          if git diff --quiet -- index.html; then
+            echo "No index.html changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Add promotion selector and promotion-aware filtering"
+          git push origin HEAD:main
