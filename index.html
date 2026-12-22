@@ -2359,7 +2359,12 @@ const NEWS_ITEMS = [
                     body: JSON.stringify({ refresh_token: current.refresh_token })
                 });
                 const data = await parseBodySafe(resp);
-                if (!resp.ok || !data || !data.access_token) { saveAuthSession(null); return null; }
+                if (!resp.ok || !data || !data.access_token) {
+                    saveAuthSession(null);
+                    notifyAuthListeners(null);
+                    if (typeof showToast === 'function') showToast('Сессия администратора истекла — войдите заново.');
+                    return null;
+                }
                 const session = makeSessionFromData(data, current);
                 saveAuthSession(session);
                 return session;
@@ -2372,10 +2377,18 @@ const NEWS_ITEMS = [
             return session;
         }
         async function restRequest(method, path, body, extraHeaders) {
+            // Чтение (GET) всегда идёт с публичным ключом: RLS-политики таблицы matches
+            // разрешают SELECT анонимной роли, а под JWT администратора выборка возвращается
+            // пустой (и карточка после сохранения выглядит как «матч удалён»).
+            // JWT сессии нужен только для операций записи (POST/PATCH/DELETE).
             let token = SUPABASE_PUBLISHABLE_KEY;
-            if (authSession) {
+            const isWrite = method !== 'GET' && method !== 'HEAD';
+            if (isWrite) {
                 const valid = await getValidSession();
-                if (valid && valid.access_token) token = valid.access_token;
+                if (!valid || !valid.access_token) {
+                    return { data: null, error: { message: 'Сессия администратора истекла — войдите заново.' } };
+                }
+                token = valid.access_token;
             }
             const headers = {
                 'apikey': SUPABASE_PUBLISHABLE_KEY,
@@ -3824,7 +3837,7 @@ const WMD_CRITERIA_FIELDS = [
                 console.warn('Supabase unavailable, using embedded matches:', error && error.message);
                 allMatches = EMBEDDED_MATCHES.slice();
             } else {
-                allMatches = data || [];
+                allMatches = dedupeMatchRows(data || []);
                 const dbMatchKeys = {};
                 allMatches.forEach(function (m) { dbMatchKeys[embeddedMatchKey(m)] = true; });
                 EMBEDDED_MATCHES.forEach(function (m) {
@@ -3857,6 +3870,27 @@ const WMD_CRITERIA_FIELDS = [
             } else {
                 renderHomeSections();
             }
+        }
+
+        // Раньше каждое сохранение правки embedded-матча вставляло новую копию в matches —
+        // в базе остались одинаковые дубли. Показываем только самую свежую из совпадающих строк.
+        function dedupeMatchRows(rows) {
+            if (!Array.isArray(rows) || !rows.length) return rows || [];
+            const seen = {};
+            const sorted = rows.slice().sort(function (a, b) {
+                const ta = Date.parse((a && a.created_at) || '') || 0;
+                const tb = Date.parse((b && b.created_at) || '') || 0;
+                return tb - ta;
+            });
+            const out = [];
+            sorted.forEach(function (m) {
+                if (!m) return;
+                const key = embeddedMatchKey(m) + '|' + String(m.match_type || '').toLowerCase().trim();
+                if (seen[key]) return;
+                seen[key] = true;
+                out.push(m);
+            });
+            return out;
         }
 
         function addedTimestamp(m) {
@@ -4365,19 +4399,36 @@ const WMD_CRITERIA_FIELDS = [
                     }
                 } catch (e) { /* fall back to the embedded copy */ }
             } else {
-                const result = await withDbTimeout(supabaseClient
+                let result = await withDbTimeout(supabaseClient
                     .from('matches')
                     .select('*')
                     .eq('id', matchId)
                     .maybeSingle(), 5000, { data: null, error: { message: 'timeout' } });
+                if (result.error) {
+                    await new Promise(function (r) { setTimeout(r, 600); });
+                    result = await withDbTimeout(supabaseClient
+                        .from('matches')
+                        .select('*')
+                        .eq('id', matchId)
+                        .maybeSingle(), 7000, { data: null, error: { message: 'timeout' } });
+                }
                 data = result.data;
                 error = result.error;
             }
 
             if (error || !data) {
-                container.innerHTML = '<div class="empty-state">Матч не найден или был удалён.</div>';
                 currentDetailMatch = null;
                 document.getElementById('detailAdminActions').classList.add('hidden');
+                const errMsg = String((error && error.message) || '');
+                const networkProblem = Boolean(error) && /timeout|failed to fetch|network|load failed/i.test(errMsg);
+                if (networkProblem) {
+                    container.innerHTML = '<div class="empty-state">Не удалось загрузить карточку матча (сеть или таймаут). '
+                        + '<button type="button" class="btn btn-sm" id="detailRetryBtn">Повторить</button></div>';
+                    const retryBtn = document.getElementById('detailRetryBtn');
+                    if (retryBtn) retryBtn.addEventListener('click', function () { loadSingleMatch(matchId); });
+                } else {
+                    container.innerHTML = '<div class="empty-state">Матч не найден или был удалён.</div>';
+                }
                 return;
             }
 
@@ -4983,14 +5034,52 @@ let participantsOriginalValue = '';
             }
             async function saveMatchPayload(p) {
                 if (editingMatchId && isUuidId(editingMatchId)) {
-                    return await supabaseClient.from('matches').update(p).eq('id', editingMatchId);
+                    const upd = await supabaseClient.from('matches').update(p).eq('id', editingMatchId);
+                    if (!upd.error) {
+                        // PATCH может пройти «вхолостую» (нет прав / строка удалена) и вернуть 204.
+                        // Проверяем результат обычным чтением (оно идёт с публичным ключом).
+                        const check = await supabaseClient.from('matches').select('*').eq('id', editingMatchId).maybeSingle();
+                        if (!check.error && !check.data) {
+                            return { data: null, error: { message: 'Запись не обновлена: нет прав на изменение или она была удалена.' } };
+                        }
+                    }
+                    return upd;
                 }
                 // Embedded matches (id="embedded-cm-…") have no DB row, and their id is not a uuid:
                 // updating by it fails with "invalid input syntax for type uuid".
                 // Instead, saving an edit inserts a DB copy; the list merge then hides the embedded original.
+                // Но если копия уже есть (например, правку сохраняли повторно), обновляем её,
+                // а не плодим дубли: иначе каждый «Сохранить» добавлял новую строку в matches.
+                const embeddedOriginal = editingMatchId ? embeddedMatchById(editingMatchId) : null;
+                if (embeddedOriginal) {
+                    try {
+                        const existing = await supabaseClient.from('matches').select('*')
+                            .eq('match_date', embeddedOriginal.match_date)
+                            .eq('show_name', embeddedOriginal.show_name);
+                        if (!existing.error && existing.data) {
+                            const k = embeddedMatchKey(embeddedOriginal);
+                            const copy = existing.data.find(function (m) { return embeddedMatchKey(m) === k; });
+                            if (copy && copy.id) {
+                                const updated = await supabaseClient.from('matches').update(p).eq('id', copy.id);
+                                if (!updated.error) {
+                                    const check = await supabaseClient.from('matches').select('*').eq('id', copy.id).maybeSingle();
+                                    if (!check.error && !check.data) {
+                                        return { data: null, error: { message: 'Запись не обновлена: нет прав на изменение или она была удалена.' } };
+                                    }
+                                    savedEmbeddedCopyId = copy.id;
+                                }
+                                return updated;
+                            }
+                        }
+                    } catch (_) { /* нет доступа к списку — пробуем обычную вставку */ }
+                }
                 const result = await supabaseClient.from('matches').insert([p]).select('id').single();
-                if (!result.error && result.data && result.data.id && editingMatchId && !isUuidId(editingMatchId)) {
-                    savedEmbeddedCopyId = result.data.id;
+                if (!result.error && result.data && result.data.id) {
+                    const check = await supabaseClient.from('matches').select('id').eq('id', result.data.id).maybeSingle();
+                    if (!check.error && !check.data) {
+                        return { data: null, error: { message: 'Матч не сохранился: запись недоступна для чтения (проверьте RLS-политики таблицы matches).' } };
+                    }
+                    if (editingMatchId && !isUuidId(editingMatchId)) savedEmbeddedCopyId = result.data.id;
                 }
                 return result;
             }
@@ -5009,7 +5098,12 @@ let participantsOriginalValue = '';
             saveBtn.disabled = false;
 
             if (error) {
-                showToast('Ошибка сохранения: ' + error.message);
+                const errMsg = String(error.message || '');
+                if (/row-level security|jwt|not authorized|permission denied|42501|401/i.test(errMsg)) {
+                    showToast('Сохранение отклонено: нет прав на запись. Войдите заново как администратор. (' + errMsg + ')');
+                } else {
+                    showToast('Ошибка сохранения: ' + errMsg);
+                }
                 return;
             }
 
