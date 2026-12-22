@@ -5076,9 +5076,16 @@ let participantsOriginalValue = '';
             // не отдаёт строку роли authenticated. Тогда проверяем результат публичным чтением.
             async function readRowPublic(id) {
                 try {
-                    const r = await supabaseClient.from('matches').select('*').eq('id', id).maybeSingle();
+                    const r = await withDbTimeout(supabaseClient.from('matches').select('*').eq('id', id).maybeSingle(),
+                        8000, { data: null, error: { message: 'timeout' } });
                     return (!r.error && r.data) ? r.data : null;
                 } catch (_) { return null; }
+            }
+            // Запись не должна вешать форму: если сеть молчит, через N секунд показываем ошибку
+            // и возвращаем кнопку «Сохранить» в рабочее состояние.
+            async function saveWithTimeout(p) {
+                return await withDbTimeout(saveMatchPayload(p), 20000,
+                    { data: null, error: { message: 'Сервер не ответил за 20 секунд. Проверьте связь и попробуйте ещё раз.' } });
             }
             async function saveMatchPayload(p) {
                 if (editingMatchId && isUuidId(editingMatchId)) {
@@ -5155,14 +5162,21 @@ let participantsOriginalValue = '';
                 }
                 return result;
             }
-            const firstResult = await saveMatchPayload(payload);
+            let firstResult;
+            try {
+                firstResult = await saveWithTimeout(payload);
+            } catch (submitErr) {
+                saveBtn.disabled = false;
+                showToast('Ошибка сохранения: ' + ((submitErr && submitErr.message) ? submitErr.message : String(submitErr)));
+                return;
+            }
             error = firstResult.error;
             if (error && wmdCriteria.count > 0 && /wmd_|PGRST204|schema cache/i.test(String(error.message || ''))) {
                 const fallbackPayload = Object.assign({}, payload);
                 WMD_CRITERIA_FIELDS.forEach(function (field) {
                     delete fallbackPayload[field.key];
                 });
-                const retryResult = await saveMatchPayload(fallbackPayload);
+                const retryResult = await saveWithTimeout(fallbackPayload);
                 error = retryResult.error;
                 criteriaFallbackUsed = !error;
             }
@@ -5170,6 +5184,7 @@ let participantsOriginalValue = '';
             saveBtn.disabled = false;
 
             if (error) {
+                // кнопка уже разблокирована выше — форма снова пригодна для повторной попытки
                 const errMsg = String(error.message || '');
                 if (/row-level security|jwt|not authorized|permission denied|42501|401/i.test(errMsg)) {
                     showToast('Сохранение отклонено: нет прав на запись. Войдите заново как администратор. (' + errMsg + ')');
