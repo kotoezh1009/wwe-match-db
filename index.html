@@ -4064,24 +4064,6 @@ const WMD_CRITERIA_FIELDS = [
                 row.notes = editorial.notes;
             });
 
-            // Актуальные сведения для Night of Champions 2025.
-            // Применяются также к строкам Supabase, если они уже существуют в общей базе.
-            const noc2025Editorial = {
-                'Cody Rhodes vs Randy Orton': { rating_cagematch: 7.32, notes: 'Предыстория: Коди Роудс и Рэнди Ортон хорошо знают друг друга — когда-то Ортон был для Коди наставником. После возвращения Роудса в WWE их пути снова пересеклись, а теперь оба дошли до финала King of the Ring 2025.' },
-                'Rhea Ripley vs Raquel Rodriguez': { rating_cagematch: 7.14, notes: 'Предыстория: Рея Рипли и Ракель Родригес давно знакомы по совместным выступлениям и противостояниям в WWE. Их конфликт перерос в личное соперничество, для которого обычного одиночного матча уже недостаточно.' },
-                'Sami Zayn vs Karrion Kross': { rating_cagematch: 5.26, notes: 'Предыстория: Каррион Кросс пытается заставить Сэми Зейна усомниться в собственных принципах и выбрать более жестокий путь. Зейн не принимает его взгляды, и напряжение между ними постепенно нарастает.' },
-                'Solo Sikoa vs Jacob Fatu': { rating_cagematch: 5.44, notes: 'Предыстория: Соло Сикоа и Джейкоб Фату — родственники и бывшие союзники по Bloodline. Их отношения испортились из-за борьбы за влияние в группировке, а теперь Фату предстоит встретиться с Соло в защите титула США.' },
-                'Jade Cargill vs Asuka': { rating_cagematch: 4.09, notes: 'Предыстория: Джейд Каргилл и Аска прошли через турнир Queen of the Ring 2025 и добрались до финала. На кону — корона турнира и возможность заявить о себе как о главной претендентке на вершине женского дивизиона.' },
-                'John Cena vs CM Punk': { rating_cagematch: 6.23, notes: 'Предыстория: Джон Сина и Си-Эм Панк связаны одной из самых известных историй соперничества WWE. Их противостояние неоднократно пересекалось с борьбой за главный титул компании, и на Night of Champions они встречаются вновь.' }
-            };
-            (allMatches || []).forEach(function (row) {
-                if (String(row.show_name || '').toLowerCase() !== 'night of champions 2025') return;
-                const editorial = noc2025Editorial[String(row.participants || '')];
-                if (!editorial) return;
-                row.rating_cagematch = editorial.rating_cagematch;
-                row.notes = editorial.notes;
-            });
-
             populateShowFilter(allMatches);
             const presetShow = urlParams.get('show');
             if (presetShow) {
