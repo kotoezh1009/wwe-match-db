@@ -1,0 +1,31 @@
+name: Add Night of Champions 2025 fallback matches
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/add-night-of-champions-2025.py'
+      - '.github/workflows/add-night-of-champions-2025.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Patch embedded match catalogue
+        run: python scripts/add-night-of-champions-2025.py
+      - name: Commit patch
+        run: |
+          if git diff --quiet; then
+            echo "No changes needed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Add Night of Champions 2025 fallback matches"
+          git push
