@@ -1530,7 +1530,7 @@
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_h_HDGyLo9IIFKCg92CKIjg_W8xwh3m_';
         const ADMIN_UID = '8b6a9674-da29-49ff-87f7-654787e24ea1';
         // Метка сборки: видна в подвале. Помогает понять, какая версия страницы открыта в браузере.
-        const BUILD_STAMP = 'build 2026-12-22 11:00 (save-verify v6)';
+        const BUILD_STAMP = 'build 2026-12-22 11:25 (list-cache v7)';
         function applyBuildStamp() {
             const stampEl = document.getElementById('buildStamp');
             if (stampEl) stampEl.textContent = ' · ' + BUILD_STAMP;
@@ -3842,20 +3842,48 @@ const WMD_CRITERIA_FIELDS = [
             const countEl = document.getElementById('matchesCount');
             if (!allMatches || !allMatches.length) countEl.textContent = 'Загрузка матчей...';
 
+            // Сразу подставляем последние известные строки из базы (если есть) —
+            // чтобы на медленной сети список не откатывался на встроенные данные без оценок.
+            const preCached = readMatchesCache();
+            if (preCached && preCached.length) {
+                allMatches = dedupeMatchRows(preCached);
+                const preKeys = {};
+                allMatches.forEach(function (m) { preKeys[embeddedMatchKey(m)] = true; });
+                EMBEDDED_MATCHES.forEach(function (m) {
+                    if (!preKeys[embeddedMatchKey(m)]) allMatches.push(m);
+                });
+                if (currentView === 'list') renderMatchesTable();
+            }
+
+            // Первая попытка — короткая, чтобы страница быстро показала хоть что-то.
             const first = await fetchAllMatchesTimed(5000);
             let data = first.data;
             let error = first.error;
 
-            if (error && !first.timedOut) {
-                await new Promise(function (r) { setTimeout(r, 800); });
-                const retry = await fetchAllMatchesTimed(5000);
+            if (error) {
+                // Медленная сеть: даём базе больше времени, иначе список останется
+                // на встроенных данных сайта — без оценок и правок, сохранённых в БД.
+                await new Promise(function (r) { setTimeout(r, 700); });
+                const retry = await fetchAllMatchesTimed(12000);
                 if (!retry.error) { data = retry.data; error = null; }
             }
 
             if (error) {
-                console.warn('Supabase unavailable, using embedded matches:', error && error.message);
-                allMatches = EMBEDDED_MATCHES.slice();
+                const cachedRows = readMatchesCache();
+                console.warn('Supabase unavailable, using ' + (cachedRows ? 'cached DB rows' : 'embedded matches') + ':', error && error.message);
+                if (cachedRows && cachedRows.length) {
+                    allMatches = dedupeMatchRows(cachedRows);
+                    const cachedKeys = {};
+                    allMatches.forEach(function (m) { cachedKeys[embeddedMatchKey(m)] = true; });
+                    EMBEDDED_MATCHES.forEach(function (m) {
+                        if (!cachedKeys[embeddedMatchKey(m)]) allMatches.push(m);
+                    });
+                } else {
+                    allMatches = EMBEDDED_MATCHES.slice();
+                }
+                scheduleLateDbReload();
             } else {
+                writeMatchesCache(data || []);
                 allMatches = dedupeMatchRows(data || []);
                 const dbMatchKeys = {};
                 allMatches.forEach(function (m) { dbMatchKeys[embeddedMatchKey(m)] = true; });
@@ -3889,6 +3917,64 @@ const WMD_CRITERIA_FIELDS = [
             } else {
                 renderHomeSections();
             }
+        }
+
+        // Кэш строк из базы: при медленной сети список всё равно показывает оценки,
+        // а не откатывается на встроенные данные сайта.
+        const MATCHES_CACHE_KEY = 'wmd_matches_cache_v1';
+        function readMatchesCache() {
+            try {
+                const raw = storageGet(MATCHES_CACHE_KEY);
+                if (!raw) return null;
+                const parsed = JSON.parse(raw);
+                if (!parsed || !Array.isArray(parsed.rows)) return null;
+                return parsed.rows;
+            } catch (_) { return null; }
+        }
+        function writeMatchesCache(rows) {
+            try {
+                if (!Array.isArray(rows) || !rows.length) return;
+                storageSet(MATCHES_CACHE_KEY, JSON.stringify({ ts: Date.now(), rows: rows }));
+            } catch (_) { /* переполнение localStorage — не критично */ }
+        }
+        function patchMatchesCache(savedRow) {
+            if (!savedRow || !savedRow.id) return;
+            const rows = readMatchesCache();
+            if (!Array.isArray(rows)) return;
+            let found = false;
+            const next = rows.map(function (r) {
+                if (String(r.id) === String(savedRow.id)) { found = true; return Object.assign({}, r, savedRow); }
+                return r;
+            });
+            if (!found) next.push(savedRow);
+            writeMatchesCache(next);
+        }
+
+        // Если база не ответила вовремя, через несколько секунд пробуем ещё раз
+        // и перерисовываем список: иначе правки из БД (оценки) не появятся до перезагрузки.
+        let lateReloadTimer = null;
+        let lateReloadLeft = 0;
+        function scheduleLateDbReload() {
+            if (lateReloadTimer || lateReloadLeft >= 3) return;
+            lateReloadLeft += 1;
+            lateReloadTimer = setTimeout(async function () {
+                lateReloadTimer = null;
+                try {
+                    const res = await fetchAllMatchesTimed(15000);
+                    if (res && !res.error && Array.isArray(res.data) && res.data.length) {
+                        const shown = document.getElementById('showFilter') ? document.getElementById('showFilter').value : '';
+                        const q = document.getElementById('searchInput') ? document.getElementById('searchInput').value : '';
+                        const srt = document.getElementById('sortSelect') ? document.getElementById('sortSelect').value : '';
+                        const ttl = document.getElementById('titleFilter') ? document.getElementById('titleFilter').value : '';
+                        await loadAllMatches();
+                        if (document.getElementById('showFilter')) document.getElementById('showFilter').value = shown || document.getElementById('showFilter').value;
+                        if (document.getElementById('searchInput')) document.getElementById('searchInput').value = q || '';
+                        if (document.getElementById('sortSelect')) document.getElementById('sortSelect').value = srt || document.getElementById('sortSelect').value;
+                        if (document.getElementById('titleFilter')) document.getElementById('titleFilter').value = ttl || document.getElementById('titleFilter').value;
+                        if (currentView === 'list') renderMatchesTable();
+                    }
+                } catch (_) { /* попробуем в следующий раз */ }
+            }, 4000);
         }
 
         // Раньше каждое сохранение правки embedded-матча вставляло новую копию в matches —
@@ -5237,6 +5323,7 @@ let participantsOriginalValue = '';
 
             if (syncChannel) syncChannel.postMessage('updated');
 
+            if (savedRow) patchMatchesCache(savedRow);
             if (savedRow && currentMatchId) rememberSavedMatch(currentMatchId, savedRow);
             if (savedEmbeddedCopyId && savedRow) rememberSavedMatch(savedEmbeddedCopyId, savedRow);
 
