@@ -41,3 +41,5 @@ if old_regex in s:
     s = s.replace(old_regex, new_regex, 1)
 p.write_text(s, encoding="utf-8")
 print("Normalized promotion matching and restored fallback classification for legacy WWE rows.")
+
+# Trigger a fresh run after workflow registration.
