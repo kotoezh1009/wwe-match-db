@@ -66,8 +66,8 @@ overlay = r'''            // Актуальные сведения для Night 
             });
 
 '''
-if s.count(anchor) != 1:
-    raise SystemExit("Could not find unique load completion anchor")
+if anchor not in s:
+    raise SystemExit("Could not find load completion anchor")
 s = s.replace(anchor, overlay + anchor, 1)
 
 p.write_text(s, encoding="utf-8")
