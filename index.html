@@ -1386,6 +1386,17 @@
                         </div>
 
                         <div class="form-group">
+                            <label class="form-label" for="f_promotion_id">Промоушен *</label>
+                            <select id="f_promotion_id" class="input" required>
+                                <option value="wwe">WWE</option>
+                                <option value="aew">AEW</option>
+                                <option value="aaa">AAA</option>
+                                <option value="tna">TNA</option>
+                                <option value="njpw">NJPW</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
                             <label class="form-label" for="f_show_name">Шоу *</label>
                             <input id="f_show_name" type="text" class="input" placeholder="Например: RAW" required>
                         </div>
@@ -4195,8 +4206,18 @@ const WMD_CRITERIA_FIELDS = [
             return fam === 'Worlds Collide: Doomsday';
         }
 
-        function promoOwnsShow(promo, showName) {
+        function promotionIdForMatch(match) {
+            if (match && match.promotion_id && PROMOTIONS.some(function (p) { return p.id === String(match.promotion_id); })) {
+                return String(match.promotion_id);
+            }
+            const name = String(match && match.show_name || '').trim();
+            const legacy = PROMOTIONS.find(function (p) { return p.id !== 'wwe' && promoOwnsShow(p, name); });
+            return legacy ? legacy.id : 'wwe';
+        }
+
+        function promoOwnsShow(promo, showName, match) {
             if (!promo || !showName) return false;
+            if (match && match.promotion_id) return String(match.promotion_id) === String(promo.id);
             if ((promo.weekly || []).indexOf(showName) !== -1) return true;
             if (promo.id === 'aew') return isAewPleShow(showName);
             if (promo.id === 'aaa') return isAaaPleShow(showName);
@@ -4208,8 +4229,13 @@ const WMD_CRITERIA_FIELDS = [
 
         function promoShowStats(promo, stats) {
             const owned = {};
-            Object.keys(stats || {}).forEach(function (name) {
-                if (promoOwnsShow(promo, name)) owned[name] = stats[name];
+            (allMatches || []).forEach(function (m) {
+                const name = String(m.show_name || '').trim();
+                if (!name || !stats || !stats[name] || !promoOwnsShow(promo, name, m)) return;
+                if (!owned[name]) owned[name] = { name: name, count: 0, lastDate: '' };
+                owned[name].count += 1;
+                const d = String(m.match_date || '');
+                if (d > owned[name].lastDate) owned[name].lastDate = d;
             });
             return owned;
         }
@@ -4261,7 +4287,7 @@ const WMD_CRITERIA_FIELDS = [
         function pleFamiliesFor(promo, statsMap) {
             const byFam = {};
             Object.keys(statsMap || {}).forEach(function (name) {
-                if (!promoOwnsShow(promo, name) || (promo.weekly || []).indexOf(name) !== -1) return;
+                if ((promo.weekly || []).indexOf(name) !== -1) return;
                 const fam = pleFamilyName(name);
                 if (!byFam[fam]) byFam[fam] = { family: fam, count: 0, lastDate: '', editions: 0 };
                 byFam[fam].count += Number(statsMap[name].count) || 0;
@@ -4317,7 +4343,7 @@ const WMD_CRITERIA_FIELDS = [
                 const editionDates = {};
                 allMatches.forEach(function (m) {
                     const name = String(m.show_name || '').trim();
-                    if (!name || !promoOwnsShow(promo, name) || (promo.weekly || []).indexOf(name) !== -1) return;
+                    if (!name || !promoOwnsShow(promo, name, m) || (promo.weekly || []).indexOf(name) !== -1) return;
                     if (pleFamilyName(name) !== famKey) return;
                     const d = String(m.match_date || '');
                     if (!editionDates[name]) editionDates[name] = { first: d, last: d, count: 0 };
@@ -4482,7 +4508,7 @@ const WMD_CRITERIA_FIELDS = [
             const promoParam = PROMOTIONS.find(p => p.id === urlParams.get('promo')) || null;
             let filtered = allMatches.filter(m => {
                 if (presetDateFilter && String(m.match_date || '') !== presetDateFilter) return false;
-                if (promoParam && !wm42Mode && !promoOwnsShow(promoParam, m.show_name)) return false;
+                if (promoParam && !wm42Mode && !promoOwnsShow(promoParam, m.show_name, m)) return false;
                 if (wm42Mode) {
                     if ((m.show_name || '').trim() !== wm42ShowName) return false;
                 } else if (selectedShow && (m.show_name || '').trim() !== selectedShow) return false;
@@ -5192,6 +5218,7 @@ let participantsOriginalValue = '';
 
             document.getElementById('f_match_date').value = (match ? match.match_date : '') || '';
             document.getElementById('f_show_name').value = (match ? match.show_name : '') || '';
+            document.getElementById('f_promotion_id').value = promotionIdForMatch(match);
             setParticipantFormValues(match);
             document.getElementById('f_match_type').value = (match ? match.match_type : '') || '';
             document.getElementById('f_championship').value = (match ? championshipFor(match) : '') || '';
@@ -5230,6 +5257,7 @@ let participantsOriginalValue = '';
                 payload = {
                     match_date: document.getElementById('f_match_date').value,
                     show_name: document.getElementById('f_show_name').value.trim(),
+                    promotion_id: document.getElementById('f_promotion_id').value,
                     participants: participantsValue,
                     match_type: nullIfEmpty(document.getElementById('f_match_type').value),
                     championship: nullIfEmpty(document.getElementById('f_championship').value),
@@ -5506,6 +5534,7 @@ let participantsOriginalValue = '';
                     const cleanRow = {
                         match_date: String(item.match_date).trim(),
                         show_name: String(item.show_name).trim(),
+                        promotion_id: (item.promotion_id && PROMOTIONS.some(function (p) { return p.id === String(item.promotion_id); })) ? String(item.promotion_id) : null,
                         participants: String(item.participants).trim(),
                         match_type: nullIfEmpty(item.match_type),
                         championship: nullIfEmpty(item.championship),
