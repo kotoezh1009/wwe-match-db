@@ -2933,7 +2933,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             'john cena classic': 6.79,
             'money in the bank 2026': 5.67,
             'money in the bank 2020': 6.55, 'money in the bank 2021': 7.86, 'money in the bank 2022': 5.99, 'money in the bank 2023': 7.88, 'money in the bank 2024': 5.78, 'money in the bank 2025': 6.18,
-            'night of champions 2026': 6.35,
+            'night of champions 2026': 6.35,\n            'night of champions 2025': 5.45,
             'royal rumble 2020': 7.49, 'royal rumble 2021': 6.93, 'royal rumble 2022': 2.7, 'royal rumble 2023': 6.72, 'royal rumble 2024': 5.92, 'royal rumble 2025': 5.91, 'royal rumble 2026': 5.54,
             'summerslam 2026': 6.30,
             'survivor series 2026 wargames': 3.60,
@@ -4045,6 +4045,24 @@ const WMD_CRITERIA_FIELDS = [
                     });
                 });
             }
+            // Актуальные сведения для Night of Champions 2025.
+            // Применяются также к строкам Supabase, если они уже существуют в общей базе.
+            const noc2025Editorial = {
+                'Cody Rhodes vs Randy Orton': { rating_cagematch: 7.32, notes: 'Предыстория: Коди Роудс и Рэнди Ортон хорошо знают друг друга — когда-то Ортон был для Коди наставником. После возвращения Роудса в WWE их пути снова пересеклись, а теперь оба дошли до финала King of the Ring 2025.' },
+                'Rhea Ripley vs Raquel Rodriguez': { rating_cagematch: 7.14, notes: 'Предыстория: Рея Рипли и Ракель Родригес давно знакомы по совместным выступлениям и противостояниям в WWE. Их конфликт перерос в личное соперничество, для которого обычного одиночного матча уже недостаточно.' },
+                'Sami Zayn vs Karrion Kross': { rating_cagematch: 5.26, notes: 'Предыстория: Каррион Кросс пытается заставить Сэми Зейна усомниться в собственных принципах и выбрать более жестокий путь. Зейн не принимает его взгляды, и напряжение между ними постепенно нарастает.' },
+                'Solo Sikoa vs Jacob Fatu': { rating_cagematch: 5.44, notes: 'Предыстория: Соло Сикоа и Джейкоб Фату — родственники и бывшие союзники по Bloodline. Их отношения испортились из-за борьбы за влияние в группировке, а теперь Фату предстоит встретиться с Соло в защите титула США.' },
+                'Jade Cargill vs Asuka': { rating_cagematch: 4.09, notes: 'Предыстория: Джейд Каргилл и Аска прошли через турнир Queen of the Ring 2025 и добрались до финала. На кону — корона турнира и возможность заявить о себе как о главной претендентке на вершине женского дивизиона.' },
+                'John Cena vs CM Punk': { rating_cagematch: 6.23, notes: 'Предыстория: Джон Сина и Си-Эм Панк связаны одной из самых известных историй соперничества WWE. Их противостояние неоднократно пересекалось с борьбой за главный титул компании, и на Night of Champions они встречаются вновь.' }
+            };
+            (allMatches || []).forEach(function (row) {
+                if (String(row.show_name || '').toLowerCase() !== 'night of champions 2025') return;
+                const editorial = noc2025Editorial[String(row.participants || '')];
+                if (!editorial) return;
+                row.rating_cagematch = editorial.rating_cagematch;
+                row.notes = editorial.notes;
+            });
+
             // Актуальные сведения для Night of Champions 2025.
             // Применяются также к строкам Supabase, если они уже существуют в общей базе.
             const noc2025Editorial = {
