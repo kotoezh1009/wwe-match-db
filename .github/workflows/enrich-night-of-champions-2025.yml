@@ -1,0 +1,31 @@
+name: Enrich Night of Champions 2025 match records
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/enrich-night-of-champions-2025.py'
+      - '.github/workflows/enrich-night-of-champions-2025.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Update match ratings and notes
+        run: python scripts/enrich-night-of-champions-2025.py
+      - name: Commit patch
+        run: |
+          if git diff --quiet; then
+            echo "No changes needed"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Add Cagematch ratings and spoiler-free notes for Night of Champions 2025"
+          git push
