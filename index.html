@@ -4727,6 +4727,10 @@ const WMD_CRITERIA_FIELDS = [
                     }
                 } catch (e) { /* fall back to the embedded copy */ }
                 if (cachedRow) data = Object.assign({}, data, cachedRow);
+            } else if (cachedRow) {
+                // Матч уже был загружен в общем списке: показываем карточку сразу,
+                // не заставляя пользователя ждать повторный запрос к Supabase.
+                data = cachedRow;
             } else {
                 let result;
                 try {
@@ -4734,15 +4738,7 @@ const WMD_CRITERIA_FIELDS = [
                         .from('matches')
                         .select('*')
                         .eq('id', matchId)
-                        .maybeSingle(), 9000, { data: null, error: { message: 'timeout' } });
-                    if (result.error) {
-                        await new Promise(function (r) { setTimeout(r, 800); });
-                        result = await withDbTimeout(supabaseClient
-                            .from('matches')
-                            .select('*')
-                            .eq('id', matchId)
-                            .maybeSingle(), 12000, { data: null, error: { message: 'timeout' } });
-                    }
+                        .maybeSingle(), 3000, { data: null, error: { message: 'timeout' } });
                 } catch (e) {
                     result = { data: null, error: { message: (e && e.message) || 'network error' } };
                 }
