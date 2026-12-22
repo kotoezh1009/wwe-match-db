@@ -4357,10 +4357,21 @@ const WMD_CRITERIA_FIELDS = [
             return s.trim() || String(showName || '').trim();
         }
 
+        // Сравниваем названия семейств PLE без учёта регистра:
+        // например, Night Of Champions 2025 и Night of Champions 2026
+        // должны открывать одну общую карточку серии.
+        function pleFamilyKey(showName) {
+            return pleFamilyName(showName).normalize('NFKC').toLocaleLowerCase().replace(/\\s+/g, ' ').trim();
+        }
+
         function pleFamiliesFor(promo, statsMap, year) {
             const byFam = {};
             const ownedShows = {};
-            (allMatches || []).forEach(function (match) {
+            // Сначала обрабатываем новые выпуски: название карточки серии
+            // сохраняет написание самого свежего уже существующего выпуска.
+            (allMatches || []).slice().sort(function (a, b) {
+                return String(b.match_date || '').localeCompare(String(a.match_date || ''));
+            }).forEach(function (match) {
                 const name = String(match.show_name || '').trim();
                 if (!name || (promo.weekly || []).indexOf(name) !== -1) return;
                 if (year && String(match.match_date || '').slice(0, 4) !== String(year)) return;
@@ -4382,11 +4393,12 @@ const WMD_CRITERIA_FIELDS = [
             });
             Object.keys(ownedShows).forEach(function (name) {
                 const fam = pleFamilyName(name);
-                if (!byFam[fam]) byFam[fam] = { family: fam, count: 0, lastDate: '', editions: 0 };
-                byFam[fam].count += ownedShows[name].count;
+                const famKey = pleFamilyKey(name);
+                if (!byFam[famKey]) byFam[famKey] = { family: fam, count: 0, lastDate: '', editions: 0 };
+                byFam[famKey].count += ownedShows[name].count;
                 const ld = ownedShows[name].lastDate;
-                if (ld > byFam[fam].lastDate) byFam[fam].lastDate = ld;
-                byFam[fam].editions += 1;
+                if (ld > byFam[famKey].lastDate) byFam[famKey].lastDate = ld;
+                byFam[famKey].editions += 1;
             });
             return Object.keys(byFam).map(function (k) { return byFam[k]; }).sort(function (a, b) {
                 return String(b.lastDate).localeCompare(String(a.lastDate));
@@ -4436,14 +4448,14 @@ const WMD_CRITERIA_FIELDS = [
 
             const familyParam = String(urlParams.get('family') || '').trim();
             if (familyParam) {
-                const famKey = pleFamilyName(familyParam);
+                const famKey = pleFamilyKey(familyParam);
                 const famYearRaw = String(urlParams.get('year') || '');
                 const famYear = /^\d{4}$/.test(famYearRaw) ? famYearRaw : '';
                 const editionDates = {};
                 allMatches.forEach(function (m) {
                     const name = String(m.show_name || '').trim();
                     if (!name || !promoOwnsShow(promo, name, m) || (promo.weekly || []).indexOf(name) !== -1) return;
-                    if (pleFamilyName(name) !== famKey) return;
+                    if (pleFamilyKey(name) !== famKey) return;
                     const d = String(m.match_date || '');
                     if (!editionDates[name]) editionDates[name] = { first: d, last: d, count: 0 };
                     const rec = editionDates[name];
