@@ -1464,6 +1464,7 @@
                         <div class="form-group">
                             <label class="form-label" for="f_promotion_id">Промоушен *</label>
                             <select id="f_promotion_id" class="input" required>
+                                <option value="" disabled selected>Выберите промоушен</option>
                                 <option value="wwe">WWE</option>
                                 <option value="aew">AEW</option>
                                 <option value="aaa">AAA</option>
@@ -4394,6 +4395,14 @@ const WMD_CRITERIA_FIELDS = [
                 if (year && String(match.match_date || '').slice(0, 4) !== String(year)) return;
                 // В PLE конкретного промоушена попадают только его собственные матчи.
                 if (!promoOwnsShow(promo, name, match)) return;
+                // В каталог PLE попадают только распознанные PLE данного промоушена.
+                // Обычные и новые пользовательские названия остаются в общем списке шоу.
+                const isPle = promo.id === 'wwe'
+                    ? (isWwePleShow(name) || isNxtPleFamily(pleFamilyName(name)))
+                    : promo.id === 'aew' ? isAewPleShow(name)
+                    : promo.id === 'aaa' ? isAaaPleShow(name)
+                    : false;
+                if (!isPle) return;
                 if (!statsMap || !statsMap[name]) return;
                 if (!ownedShows[name]) ownedShows[name] = { name: name, count: 0, lastDate: '' };
                 ownedShows[name].count += 1;
