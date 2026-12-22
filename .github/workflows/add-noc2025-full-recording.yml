@@ -1,0 +1,33 @@
+name: Add Night of Champions 2025 full-show recording
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Patch show recording
+        run: python scripts/add-noc2025-full-recording.py
+      - name: Validate JavaScript
+        run: |
+          python - <<'PY'
+          import re, pathlib
+          s = pathlib.Path('index.html').read_text(encoding='utf-8')
+          blocks = re.findall(r'<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>', s, re.I)
+          pathlib.Path('/tmp/site.js').write_text('\\n'.join(blocks), encoding='utf-8')
+          PY
+          node --check /tmp/site.js
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Add Night of Champions 2025 full-show recording"
+          git push
