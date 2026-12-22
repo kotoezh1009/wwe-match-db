@@ -1,0 +1,29 @@
+name: Tune legendary rating numerals
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/apply-gold-number-tone.yml"
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Tune legendary rating numerals
+        run: |
+          python3 scripts/patch-gold-number-tone.py
+          git diff --check
+          if git diff --quiet -- index.html; then
+            echo "No index.html changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Tune legendary rating number color"
+          git push origin HEAD:main
