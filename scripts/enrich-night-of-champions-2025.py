@@ -70,5 +70,11 @@ if anchor not in s:
     raise SystemExit("Could not find load completion anchor")
 s = s.replace(anchor, overlay + anchor, 1)
 
+# Add the event's overall Cagematch rating to the built-in show ratings.
+rating_anchor = "            'night of champions 2026': 6.35,"
+if rating_anchor not in s:
+    raise SystemExit("Could not find Night of Champions rating map")
+s = s.replace(rating_anchor, rating_anchor + "\\n            'night of champions 2025': 5.45,", 1)
+
 p.write_text(s, encoding="utf-8")
 print("Updated Cagematch ratings and spoiler-free match notes for all six Night of Champions 2025 matches.")
