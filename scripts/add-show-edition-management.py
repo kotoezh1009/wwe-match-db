@@ -136,3 +136,5 @@ assert s.count(needle)==1
 s=s.replace(needle,replacement,1)
 p.write_text(s,encoding="utf-8")
 print("Patched show edition management UI")
+
+# Retry patch after concurrent repository automation completed.
