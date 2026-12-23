@@ -4,7 +4,7 @@ from urllib.request import Request, urlopen
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = ROOT / "index.html"
 ASSET = ROOT / "assets/wrestlers/night-of-champions-2023.png"
-LOGO_URL = "https://images-wixmp-ed30a86b8c4ca887773594c2.wixmp.com/f/377bb3e8-ff8c-4984-8530-64b9afb9d321/dfur1c4-eb2f5779-9106-4a33-89d2-963146045bf9.png/v1/fill/w_1280%2Ch_990/wwe_night_of_champions_2023_logo_official_png_by_rahultr_dfur1c4-fullview.png?token=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1cm46YXBwOjdlMGQxODg5ODIyNjQzNzNhNWYwZDQxNWVhMGQyNmUwIiwiaXNzIjoidXJuOmFwcDo3ZTBkMTg4OTgyMjY0MzczYTVmMGQ0MTVlYTBkMjZlMCIsIm9iaiI6W1t7ImhlaWdodCI6Ijw9OTkwIiwicGF0aCI6IlwvZlwvMzc3YmIzZTgtZmY4Yy00OTg0LTg1MzAtNjRiOWFmYjlkMzIxXC9kZnVyMWM0LWViMmY1Nzc5LTkxMDYtNGEzMy04OWQyLTk2MzE0NjA0NWJmOS5wbmciLCJ3aWR0aCI6Ijw9MTI4MCJ9XV19.signature"
+LOGO_URL = "https://catch-news.fr/images/2023/05/11/poster-wwe-night-of-champions-2023.jpeg"
 req = Request(LOGO_URL, headers={"User-Agent":"Mozilla/5.0"})
 with urlopen(req, timeout=30) as response:
     data = response.read()
