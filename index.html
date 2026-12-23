@@ -3072,6 +3072,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
         let showEditionsCache = [];
         let showEditionsLoaded = false;
         let showEditionModalState = null;
+        let showEditionEditMode = false;
         async function loadShowEditionsFromDb() {
             if (showEditionsLoaded || !supabaseClient) return;
             try {
@@ -3123,6 +3124,13 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             if (!isAdmin || document.body.dataset.showEditionEvents === '1') return;
             document.body.dataset.showEditionEvents = '1';
             document.addEventListener('click', function (e) {
+                const toggle = e.target && e.target.closest ? e.target.closest('[data-toggle-show-edition-edit]') : null;
+                if (toggle) {
+                    e.preventDefault(); e.stopPropagation();
+                    showEditionEditMode = !showEditionEditMode;
+                    renderShowsPage();
+                    return;
+                }
                 const add = e.target && e.target.closest ? e.target.closest('[data-add-show-edition]') : null;
                 if (add) {
                     e.preventDefault(); e.stopPropagation();
@@ -3141,7 +3149,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
         function ensureShowRatingModal() {
             if (document.getElementById('showRatingModal')) return;
             const styleEl = document.createElement('style');
-            styleEl.textContent = '.show-card--edition{position:relative}.show-edit-btn{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:7px;border:1px solid #3a3a48;background:rgba(20,20,28,.9);color:#cfcfdc;cursor:pointer;font-size:13px;line-height:1;padding:0;z-index:3;opacity:0;pointer-events:none;transition:opacity .15s}.show-card--edition:hover .show-edit-btn,.show-card--edition:focus-within .show-edit-btn{opacity:1;pointer-events:auto}.show-edit-btn:hover{border-color:#e10600;color:#ff6b66}';
+            styleEl.textContent = '.show-card--edition{position:relative}.show-edit-btn--visible{opacity:1;pointer-events:auto}.show-edit-btn{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:7px;border:1px solid #3a3a48;background:rgba(20,20,28,.9);color:#cfcfdc;cursor:pointer;font-size:13px;line-height:1;padding:0;z-index:3;opacity:0;pointer-events:none;transition:opacity .15s}.show-card--edition:hover .show-edit-btn,.show-card--edition:focus-within .show-edit-btn{opacity:1;pointer-events:auto}.show-edit-btn:hover{border-color:#e10600;color:#ff6b66}';
             document.head.appendChild(styleEl);
             const wrap = document.createElement('div');
             wrap.innerHTML =
@@ -4047,6 +4055,10 @@ const WMD_CRITERIA_FIELDS = [
             if (wasAdmin !== isAdmin && currentMatchId && currentDetailMatch) {
                 loadSingleMatch(currentMatchId);
             }
+            if (wasAdmin !== isAdmin && currentView === 'shows') {
+                if (isAdmin) bindShowEditionButtons();
+                renderShowsPage();
+            }
 
             if (user && !isAdmin) {
                 showToast('У этой учётной записи нет прав администратора.');
@@ -4678,7 +4690,7 @@ const WMD_CRITERIA_FIELDS = [
                     const famName = pleFamilyName(displayName);
                     const logoName = SHOW_LOGOS[String(displayName || '').trim().toLowerCase()] ? displayName : famName;
                     const hasLogo = Boolean(SHOW_LOGOS[String(logoName || '').trim().toLowerCase()]);
-                    const editShowBtn = isAdmin ? '<button type="button" class="show-edit-btn" data-edit-show="' + escapeHtml(name) + '" title="Оценить шоу (Cagematch)">★</button><button type="button" class="show-edit-btn" style="right:38px" data-rename-show-edition="' + escapeHtml(name) + '" data-promo="' + escapeHtml(promo.id) + '" data-family="' + escapeHtml(famKey) + '" title="Изменить название выпуска">✎</button>' : '';
+                    const editShowBtn = isAdmin ? '<button type="button" class="show-edit-btn" data-edit-show="' + escapeHtml(name) + '" title="Оценить шоу (Cagematch)">★</button><button type="button" class="show-edit-btn ' + (showEditionEditMode ? 'show-edit-btn--visible' : '') + '" style="right:38px" data-rename-show-edition="' + escapeHtml(name) + '" data-promo="' + escapeHtml(promo.id) + '" data-family="' + escapeHtml(famKey) + '" title="Изменить название выпуска">✎</button>' : '';
                     return '<a class="show-card show-card--edition" href="index.html?view=list&show=' + encodeURIComponent(name) + '">' + editShowBtn +
                         (hasLogo ? '<div class="show-card-logo">' + showLogoHtml(logoName) + '</div>' : '<div class="show-card-name">' + escapeHtml(displayName) + '</div>') +
                         (dateText ? '<div class="show-card-meta">' + escapeHtml(dateText) + '</div>' : '') +
@@ -4686,7 +4698,7 @@ const WMD_CRITERIA_FIELDS = [
                 }).join('');
                 wrap.innerHTML =
                     '<div class="home-section-head"><h3>' + escapeHtml(pleFamilyDisplay(familyParam)) + '</h3>' +
-                    (isAdmin ? '<button type="button" class="btn btn-primary" data-add-show-edition="1" data-promo="' + escapeHtml(promo.id) + '" data-family="' + escapeHtml(famKey) + '">+ Добавить выпуск</button>' : '') +
+                    (isAdmin ? '<button type="button" class="btn" data-toggle-show-edition-edit="1">' + (showEditionEditMode ? 'Готово' : 'Редактировать') + '</button><button type="button" class="btn btn-primary" data-add-show-edition="1" data-promo="' + escapeHtml(promo.id) + '" data-family="' + escapeHtml(famKey) + '">+ Добавить выпуск</button>' : '') +
                     '<a class="home-more-link" href="' + backHref + '">\u2190 Назад к списку PLE</a></div>' +
                     '<p class="promo-lead">Все выпуски \u00AB' + escapeHtml(famKey) + '\u00BB (' + escapeHtml(promo.name) + ').</p>' +
                     (editionCards ? '<div class="shows-grid">' + editionCards + '</div>' : '<div class="empty-state">Выпуски пока не добавлены.</div>');
