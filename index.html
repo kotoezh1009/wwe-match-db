@@ -5544,6 +5544,7 @@ let participantsOriginalValue = '';
             if (match && match.participants) {
                 const sides = String(match.participants).split(/\s+vs\.?\s+/i);
                 const leftSide = sides[0] || '';
+                const rightSide = sides.slice(1).join(' vs ');
                 leftNames = wrestlerNamesFromSide(leftSide).map(function (p) { return p.name; });
                 rightNames = [];
                 sides.slice(1).forEach(function (opponent) {
