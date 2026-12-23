@@ -3109,28 +3109,24 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             } catch (e) { showToast('Ошибка сохранения выпуска: ' + (e.message || e)); }
         }
         function bindShowEditionButtons() {
-            if (!isAdmin || document.body.dataset.showEditionEvents === '1') return;
+            if (document.body.dataset.showEditionEvents === '1') return;
             document.body.dataset.showEditionEvents = '1';
             document.addEventListener('click', function (e) {
-                const toggle = e.target && e.target.closest ? e.target.closest('[data-toggle-show-edition-edit]') : null;
-                if (toggle) {
-                    e.preventDefault(); e.stopPropagation();
+                const target = e.target && e.target.closest ? e.target.closest('[data-toggle-show-edition-edit], [data-add-show-edition], [data-rename-show-edition]') : null;
+                if (!target) return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+                if (!isAdmin) { showToast('Войдите под учётной записью администратора.'); return; }
+                if (target.hasAttribute('data-toggle-show-edition-edit')) {
                     showEditionEditMode = !showEditionEditMode;
                     renderShowsPage();
-                    return;
+                } else if (target.hasAttribute('data-add-show-edition')) {
+                    openShowEditionEditor('add', target.dataset.promo, target.dataset.family, '');
+                } else {
+                    openShowEditionEditor('edit', target.dataset.promo, target.dataset.family, target.dataset.renameShowEdition);
                 }
-                const add = e.target && e.target.closest ? e.target.closest('[data-add-show-edition]') : null;
-                if (add) {
-                    e.preventDefault(); e.stopPropagation();
-                    openShowEditionEditor('add', add.dataset.promo, add.dataset.family, '');
-                    return;
-                }
-                const edit = e.target && e.target.closest ? e.target.closest('[data-rename-show-edition]') : null;
-                if (edit) {
-                    e.preventDefault(); e.stopPropagation();
-                    openShowEditionEditor('edit', edit.dataset.promo, edit.dataset.family, edit.dataset.renameShowEdition);
-                }
-            });
+            }, true);
         }
 
         let showRatingEditingName = null;
