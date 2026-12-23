@@ -1,0 +1,35 @@
+name: Add standalone Night of Champions 2023 edition
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/add-noc2023-standalone.yml'
+permissions:
+  contents: write
+  actions: read
+  pages: write
+  id-token: write
+concurrency:
+  group: add-noc2023-standalone
+  cancel-in-progress: false
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Add standalone edition, rating and logo
+        run: python3 scripts/add-noc2023-standalone.py
+      - name: Commit changes
+        run: |
+          if git diff --quiet; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html assets/wrestlers/night-of-champions-2023.png
+          git commit -m "Add standalone Night of Champions 2023 edition"
+          git push
