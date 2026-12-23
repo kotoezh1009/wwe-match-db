@@ -2490,11 +2490,19 @@ const NEWS_ITEMS = [
             const current = loadStoredSession();
             if (!current || !current.refresh_token) return null;
             try {
-                const resp = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
-                    method: 'POST',
-                    headers: { 'apikey': SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ refresh_token: current.refresh_token })
-                });
+                const refreshController = new AbortController();
+                const refreshTimer = setTimeout(function () { refreshController.abort(); }, 12000);
+                let resp;
+                try {
+                    resp = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
+                        method: 'POST',
+                        headers: { 'apikey': SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ refresh_token: current.refresh_token }),
+                        signal: refreshController.signal
+                    });
+                } finally {
+                    clearTimeout(refreshTimer);
+                }
                 const data = await parseBodySafe(resp);
                 if (!resp.ok || !data || !data.access_token) {
                     saveAuthSession(null);
@@ -2535,13 +2543,35 @@ const NEWS_ITEMS = [
             if (extraHeaders) {
                 Object.keys(extraHeaders).forEach(function (k) { headers[k] = extraHeaders[k]; });
             }
-            const options = { method: method, headers: headers };
-            if (body !== undefined && body !== null) options.body = JSON.stringify(body);
-            let resp;
-            try {
-                resp = await fetch(SUPABASE_URL + '/rest/v1/' + path, options);
-            } catch (e) {
-                return { data: null, error: { message: (e && e.message) ? String(e.message) : String(e) } };
+            const requestBody = (body !== undefined && body !== null) ? JSON.stringify(body) : undefined;
+            let resp = null;
+            let lastRequestError = null;
+            // Each Supabase request has a real abort timeout. GET and PATCH can be retried
+            // once after transient network failure; PATCH is idempotent for the same payload.
+            const maxAttempts = (method === 'GET' || method === 'HEAD' || method === 'PATCH') ? 2 : 1;
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                const controller = new AbortController();
+                const timer = setTimeout(function () { controller.abort(); }, 12000);
+                const options = { method: method, headers: headers, signal: controller.signal };
+                if (requestBody !== undefined) options.body = requestBody;
+                try {
+                    resp = await fetch(SUPABASE_URL + '/rest/v1/' + path, options);
+                    lastRequestError = null;
+                    break;
+                } catch (e) {
+                    lastRequestError = e;
+                    if (attempt < maxAttempts) {
+                        await new Promise(function (resolve) { setTimeout(resolve, 350); });
+                    }
+                } finally {
+                    clearTimeout(timer);
+                }
+            }
+            if (!resp) {
+                const timedOut = lastRequestError && lastRequestError.name === 'AbortError';
+                return { data: null, error: { message: timedOut
+                    ? 'Supabase не ответил за 12 секунд (' + method + '). Повторная попытка тоже не удалась.'
+                    : ((lastRequestError && lastRequestError.message) ? String(lastRequestError.message) : 'Сетевая ошибка при обращении к Supabase.') } };
             }
             const data = await parseBodySafe(resp);
             if (!resp.ok) {
@@ -5506,8 +5536,8 @@ let participantsOriginalValue = '';
             // Запись не должна вешать форму: если сеть молчит, через N секунд показываем ошибку
             // и возвращаем кнопку «Сохранить» в рабочее состояние.
             async function saveWithTimeout(p) {
-                return await withDbTimeout(saveMatchPayload(p), 20000,
-                    { data: null, error: { message: 'Сервер не ответил за 20 секунд. Проверьте связь и попробуйте ещё раз.' } });
+                return await withDbTimeout(saveMatchPayload(p), 38000,
+                    { data: null, error: { message: 'Сохранение не завершилось за 38 секунд. Запросы к Supabase теперь имеют собственный таймаут и повтор для безопасных операций. Проверьте соединение и попробуйте ещё раз.' } });
             }
             async function saveMatchPayload(p) {
                 if (editingMatchId && isUuidId(editingMatchId)) {
