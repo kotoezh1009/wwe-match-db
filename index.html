@@ -960,6 +960,21 @@
             align-items: flex-start;
             margin-bottom: 8px;
         }
+        /* Каждый следующий рестлер справа — отдельный соперник, визуально разделённый vs. */
+        #participantsRightList .participant-row + .participant-row {
+            position: relative;
+            margin-top: 25px;
+        }
+        #participantsRightList .participant-row + .participant-row::before {
+            content: 'vs';
+            position: absolute;
+            left: 0;
+            top: -23px;
+            color: var(--text-secondary);
+            font-weight: 900;
+            font-style: italic;
+            line-height: 18px;
+        }
         .participant-field {
             position: relative;
             flex: 1 1 auto;
@@ -1484,7 +1499,7 @@
                                 <div class="participants-side">
                                     <div class="participants-side-title">Слева</div>
                                     <div id="participantsLeftList" class="participants-list"></div>
-                                    <button type="button" class="btn btn-sm participants-add-btn" data-add-side="left">+ Участник</button>
+                                    <button type="button" class="btn btn-sm participants-add-btn" data-add-side="left">+ Добавить противника</button>
                                 </div>
                                 <div class="participants-vs">vs</div>
                                 <div class="participants-side">
