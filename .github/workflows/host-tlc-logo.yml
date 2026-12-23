@@ -1,6 +1,9 @@
 name: Host official TLC logo
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/host-tlc-logo.yml'
 permissions:
   contents: write
 jobs:
