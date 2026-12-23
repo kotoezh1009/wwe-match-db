@@ -702,10 +702,11 @@
         }
         .multiway-participants {
             display: flex;
-            flex-wrap: wrap;
-            align-items: flex-start;
-            justify-content: center;
-            gap: 14px;
+            flex-direction: column;
+            flex-wrap: nowrap;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 8px;
             margin-top: 10px;
             width: 100%;
         }
@@ -715,9 +716,9 @@
             align-items: center;
             justify-content: flex-start;
             gap: 8px;
-            flex: 1 1 150px;
+            width: 100%;
             min-width: 0;
-            max-width: 240px;
+            max-width: 100%;
             text-align: center;
         }
         .multiway-name {
@@ -729,25 +730,35 @@
             hyphens: auto;
         }
         .multiway-vs {
+            display: block;
             color: var(--text-secondary);
-            font-weight: 800;
+            font-weight: 900;
             text-transform: uppercase;
-            font-size: 0.9rem;
+            font-size: 1rem;
+            line-height: 1;
+            text-align: center;
             align-self: center;
             flex: 0 0 auto;
-            padding: 0 2px;
+            padding: 2px 0;
+            width: 100%;
         }
         .multiway-photo {
-            flex: 0 1 auto;
-            min-width: 0;
             display: flex;
+            flex-direction: row;
             align-items: center;
             justify-content: center;
             gap: 8px;
+            width: 100%;
+            min-width: 0;
             line-height: 0;
             order: 2;
         }
-        .multiway-name { order: 1; }
+        .multiway-name {
+            display: block;
+            width: 100%;
+            order: 1;
+            text-align: center;
+        }
         .multiway-match-kind {
             color: var(--text-secondary);
             font-size: 0.82rem;
