@@ -33,3 +33,5 @@ jobs:
           git add index.html
           git commit -m "Fix show edition edit button visibility" || exit 0
           git push
+
+# Re-run after direct button binding fix
