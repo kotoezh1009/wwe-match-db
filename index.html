@@ -702,20 +702,23 @@
         }
         .multiway-participants {
             display: flex;
-            flex-wrap: nowrap;
-            align-items: center;
+            flex-wrap: wrap;
+            align-items: flex-start;
             justify-content: center;
-            gap: 8px;
-            margin-top: 4px;
+            gap: 14px;
+            margin-top: 10px;
             width: 100%;
         }
         .multiway-item {
-            display: inline-flex;
+            display: flex;
+            flex-direction: column;
             align-items: center;
-            justify-content: center;
+            justify-content: flex-start;
             gap: 8px;
-            flex: 1 1 0;
+            flex: 1 1 150px;
             min-width: 0;
+            max-width: 240px;
+            text-align: center;
         }
         .multiway-name {
             font-size: clamp(0.85rem, 1.7vw, 1.3rem);
@@ -727,17 +730,30 @@
         }
         .multiway-vs {
             color: var(--text-secondary);
-            font-weight: 700;
+            font-weight: 800;
             text-transform: uppercase;
-            font-size: 0.85rem;
+            font-size: 0.9rem;
+            align-self: center;
+            flex: 0 0 auto;
+            padding: 0 2px;
         }
         .multiway-photo {
             flex: 0 1 auto;
             min-width: 0;
-            display: inline-flex;
+            display: flex;
             align-items: center;
+            justify-content: center;
             gap: 8px;
             line-height: 0;
+            order: 2;
+        }
+        .multiway-name { order: 1; }
+        .multiway-match-kind {
+            color: var(--text-secondary);
+            font-size: 0.82rem;
+            font-weight: 700;
+            text-align: center;
+            margin-top: 3px;
         }
         .multiway-photo img:not(.champion-belt-img) {
             width: clamp(48px, 8.5vw, 104px);
@@ -5092,10 +5108,13 @@ const WMD_CRITERIA_FIELDS = [
             const isRoyalRumbleMatch = royalRumbleTitle !== null;
             const leftPhotosHtml = (!isMultiwayMatch && !isRoyalRumbleMatch && vsParts.length > 1) ? renderSidePhotos(vsParts[0], false, data, isSinglesMatch) : '';
             const rightPhotosHtml = (!isMultiwayMatch && !isRoyalRumbleMatch && vsParts.length > 1) ? renderSidePhotos(vsParts.slice(1).join(' vs '), true, data, isSinglesMatch) : '';
+            const multiwayKind = isMultiwayMatch && multiwayParts.length > 2
+                ? '<div class="multiway-match-kind">' + escapeHtml((multiwayParts.length === 4 ? 'Четырёхсторонний матч' : multiwayParts.length === 3 ? 'Трёхсторонний матч' : multiwayParts.length + '-сторонний матч')) + '</div>'
+                : '';
             const participantsHtml = isRoyalRumbleMatch
                 ? '<h1 class="match-card-participants">' + escapeHtml(royalRumbleTitle) + '</h1>'
                 : (isMultiwayMatch
-                ? renderMultiwayParticipantsHtml(data, multiwayParts)
+                ? renderMultiwayParticipantsHtml(data, multiwayParts) + multiwayKind
                 : '<h1 class="match-card-participants">' + escapeHtml(data.participants) + '</h1>');
 
             container.innerHTML = `
