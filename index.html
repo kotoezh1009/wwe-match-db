@@ -2877,7 +2877,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             'backlash 2026': 'assets/wrestlers/9c8c5042f74dec1dc23c.webp',
             'clash in italy': 'assets/wrestlers/a62129146128d49fc32f.webp',
             'night of champions 2026': 'assets/wrestlers/750e9544360405588ac0.webp',
-            'night of champions 2025': 'assets/wrestlers/night-of-champions-2025.jpg',
+            'night of champions 2025': 'assets/wrestlers/night-of-champions-2025.jpg', 'night of champions 2023': 'assets/wrestlers/night-of-champions-2023.png',
             'summerslam 2026': 'assets/wrestlers/3673c1a5200e891333ee.webp',
             'money in the bank 2026': 'assets/wrestlers/941420165df3cccfa93a.webp',
             'money in the bank 2020': __WMD_IMG_27, 'money in the bank 2021': __WMD_IMG_27, 'money in the bank 2022': __WMD_IMG_27, 'money in the bank 2023': __WMD_IMG_27, 'money in the bank 2024': __WMD_IMG_27, 'money in the bank 2025': __WMD_IMG_27,
@@ -2935,7 +2935,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             'money in the bank 2026': 5.67,
             'money in the bank 2020': 6.55, 'money in the bank 2021': 7.86, 'money in the bank 2022': 5.99, 'money in the bank 2023': 7.88, 'money in the bank 2024': 5.78, 'money in the bank 2025': 6.18,
             'night of champions 2026': 6.35,
-            'night of champions 2025': 5.45,
+            'night of champions 2025': 5.45, 'night of champions 2023': 7.36,
             'royal rumble 2020': 7.49, 'royal rumble 2021': 6.93, 'royal rumble 2022': 2.7, 'royal rumble 2023': 6.72, 'royal rumble 2024': 5.92, 'royal rumble 2025': 5.91, 'royal rumble 2026': 5.54,
             'summerslam 2026': 6.30,
             'survivor series 2026 wargames': 3.60,
@@ -4450,6 +4450,9 @@ const WMD_CRITERIA_FIELDS = [
                 const d = String(match.match_date || '');
                 if (d > ownedShows[name].lastDate) ownedShows[name].lastDate = d;
             });
+            if (promo.id === 'wwe' && (!year || year === '2023')) {
+                ownedShows['Night of Champions 2023'] = { name: 'Night of Champions 2023', count: 0, lastDate: '2023-05-27' };
+            }
             Object.keys(ownedShows).forEach(function (name) {
                 const fam = pleFamilyName(name);
                 const famKey = pleFamilyKey(name);
@@ -4522,6 +4525,9 @@ const WMD_CRITERIA_FIELDS = [
                     if (d && (!rec.first || d < rec.first)) rec.first = d;
                     if (d > rec.last) rec.last = d;
                 });
+                if (famKey === pleFamilyKey('Night of Champions') && (!famYear || famYear === '2023')) {
+                    editionDates['Night of Champions 2023'] = { first: '2023-05-27', last: '2023-05-27', count: 0 };
+                }
                 const editions = Object.keys(editionDates).sort(function (a, b) {
                     return String(editionDates[b].first).localeCompare(String(editionDates[a].first));
                 });
@@ -4602,7 +4608,9 @@ const WMD_CRITERIA_FIELDS = [
             const previousValue = showFilter.value;
             const shows = Array.from(
                 new Set(matches.map(m => (m.show_name || '').trim()).filter(Boolean))
-            ).sort((a, b) => a.localeCompare(b, 'ru'));
+            );
+            if (!shows.includes('Night of Champions 2023')) shows.push('Night of Champions 2023');
+            shows.sort((a, b) => a.localeCompare(b, 'ru'));
 
             showFilter.innerHTML = '<option value="">Все шоу</option>' +
                 shows.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
@@ -4615,7 +4623,7 @@ const WMD_CRITERIA_FIELDS = [
         function isWm42ListMode() {
             const sel = document.getElementById('showFilter');
             const val = ((sel && sel.value) || urlParams.get('show') || '').trim();
-            return ['WrestleMania 26', 'WrestleMania 27', 'WrestleMania 28', 'WrestleMania 29', 'WrestleMania 30', 'WrestleMania 31', 'WrestleMania 32', 'WrestleMania 33', 'WrestleMania 34', 'WrestleMania 35', 'WrestleMania 36', 'WrestleMania 37', 'WrestleMania 38', 'WrestleMania 39', 'WrestleMania 40', 'WrestleMania 42', 'WrestleMania 2025', 'Money In The Bank 2020', 'Money In The Bank 2021', 'Money In The Bank 2022', 'Money In The Bank 2023', 'Money In The Bank 2024', 'Money In The Bank 2025', 'Money In The Bank 2026', 'Royal Rumble 2020', 'Royal Rumble 2021', 'Royal Rumble 2022', 'Royal Rumble 2023', 'Royal Rumble 2024', 'Royal Rumble 2025', 'Royal Rumble 2026', 'Elimination Chamber 2020', 'Elimination Chamber 2021', 'Elimination Chamber 2022', 'Elimination Chamber 2023', 'Elimination Chamber 2024', 'Elimination Chamber 2025', 'Night of Champions 2025'].indexOf(val) !== -1;
+            return ['WrestleMania 26', 'WrestleMania 27', 'WrestleMania 28', 'WrestleMania 29', 'WrestleMania 30', 'WrestleMania 31', 'WrestleMania 32', 'WrestleMania 33', 'WrestleMania 34', 'WrestleMania 35', 'WrestleMania 36', 'WrestleMania 37', 'WrestleMania 38', 'WrestleMania 39', 'WrestleMania 40', 'WrestleMania 42', 'WrestleMania 2025', 'Money In The Bank 2020', 'Money In The Bank 2021', 'Money In The Bank 2022', 'Money In The Bank 2023', 'Money In The Bank 2024', 'Money In The Bank 2025', 'Money In The Bank 2026', 'Night of Champions 2023', 'Royal Rumble 2020', 'Royal Rumble 2021', 'Royal Rumble 2022', 'Royal Rumble 2023', 'Royal Rumble 2024', 'Royal Rumble 2025', 'Royal Rumble 2026', 'Elimination Chamber 2020', 'Elimination Chamber 2021', 'Elimination Chamber 2022', 'Elimination Chamber 2023', 'Elimination Chamber 2024', 'Elimination Chamber 2025', 'Night of Champions 2025'].indexOf(val) !== -1;
         }
 
         function wm42DayLabel(index) {
@@ -4647,7 +4655,11 @@ const WMD_CRITERIA_FIELDS = [
             const list = groups || wm42GroupsFor(allMatches.filter(function (m) { return String(m.show_name || '').trim() === specialShow; }));
             if (videosWrap) {
                 // EC 2022 has two standalone match clips only, so don't show a full-show video block.
-                videosWrap.innerHTML = specialShow === 'Elimination Chamber 2022' ? '' : list.map(function (g) {
+                if (specialShow === 'Night of Champions 2023' && !list.length) {
+                    const recap = 'https://www.youtube.com/watch?v=OvI2mYYt750';
+                    videosWrap.innerHTML = '<div class="wm42-show-video"><div class="wm42-show-video-head"><span class="wm42-show-video-title">Официальные хайлайты WWE — Night of Champions 2023</span><a class="wm42-show-video-link" href="https://www.wwe.com/shows/nightofchampions/2023" target="_blank" rel="noopener noreferrer">Страница шоу WWE ↗</a></div>' + buildRecordingEmbed(recap) + '</div>';
+                } else {
+                    videosWrap.innerHTML = specialShow === 'Elimination Chamber 2022' ? '' : list.map(function (g) {
                     const pageShow = (g.matches[0] && g.matches[0].show_name) || specialShow;
                     const fullRec = SHOW_FULL_RECORDINGS[String(pageShow || '').trim()] || '';
                     const first = g.matches.find(function (m) { return m.recording_url; });
@@ -4662,7 +4674,8 @@ const WMD_CRITERIA_FIELDS = [
                         '</div>' +
                         buildRecordingEmbed(baseUrl) +
                         '</div>';
-                }).join('');
+                    }).join('');
+                }
                 videosWrap.classList.toggle('hidden', videosWrap.innerHTML.trim() === '');
             }
         }
