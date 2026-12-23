@@ -4698,7 +4698,7 @@ const WMD_CRITERIA_FIELDS = [
                 }).join('');
                 wrap.innerHTML =
                     '<div class="home-section-head"><h3>' + escapeHtml(pleFamilyDisplay(familyParam)) + '</h3>' +
-                    (isAdmin ? '<button type="button" class="btn" data-toggle-show-edition-edit="1">' + (showEditionEditMode ? 'Готово' : 'Редактировать') + '</button><button type="button" class="btn btn-primary" data-add-show-edition="1" data-promo="' + escapeHtml(promo.id) + '" data-family="' + escapeHtml(famKey) + '">+ Добавить выпуск</button>' : '') +
+                    (isAdmin ? '<button type="button" class="btn btn-primary" data-add-show-edition="1" data-promo="' + escapeHtml(promo.id) + '" data-family="' + escapeHtml(famKey) + '">+ Добавить выпуск</button><button type="button" class="btn" data-toggle-show-edition-edit="1">' + (showEditionEditMode ? 'Готово' : 'Редактировать') + '</button>' : '') +
                     '<a class="home-more-link" href="' + backHref + '">\u2190 Назад к списку PLE</a></div>' +
                     '<p class="promo-lead">Все выпуски \u00AB' + escapeHtml(famKey) + '\u00BB (' + escapeHtml(promo.name) + ').</p>' +
                     (editionCards ? '<div class="shows-grid">' + editionCards + '</div>' : '<div class="empty-state">Выпуски пока не добавлены.</div>');
