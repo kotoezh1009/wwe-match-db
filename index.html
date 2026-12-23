@@ -4532,7 +4532,9 @@ const WMD_CRITERIA_FIELDS = [
         // например, Night Of Champions 2025 и Night of Champions 2026
         // должны открывать одну общую карточку серии.
         function pleFamilyKey(showName) {
-            return pleFamilyName(showName).normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+            const family = pleFamilyName(showName).normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+            if (/^tlc\s*[:\-]/i.test(family) || family === 'tables, ladders & chairs') return 'tlc';
+            return family;
         }
 
         // Каноническое написание названий серий PLE в интерфейсе.
