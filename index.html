@@ -1490,7 +1490,7 @@
                                 <div class="participants-side">
                                     <div class="participants-side-title">Справа</div>
                                     <div id="participantsRightList" class="participants-list"></div>
-                                    <button type="button" class="btn btn-sm participants-add-btn" data-add-side="right">+ Участник</button>
+                                    <button type="button" class="btn btn-sm participants-add-btn" data-add-side="right">+ Добавить противника</button>
                                 </div>
                             </div>
                             <span class="form-hint">Каждый участник — отдельно. Начните писать имя — сайт предложит известных рестлеров, а его фотография подтянется в карточку матча.</span>
@@ -5171,7 +5171,8 @@ let participantsOriginalValue = '';
             if (!left.length || !right.length) {
                 throw new Error('Заполните участников слева и справа.');
             }
-            return left.join(' & ') + ' vs ' + right.join(' & ');
+            // Левая сторона может быть командой, каждый участник справа — отдельный соперник.
+            return left.join(' & ') + ' vs ' + right.join(' vs ');
         }
 
         function updateParticipantsHidden() {
@@ -5533,9 +5534,11 @@ let participantsOriginalValue = '';
             if (match && match.participants) {
                 const sides = String(match.participants).split(/\s+vs\.?\s+/i);
                 const leftSide = sides[0] || '';
-                const rightSide = sides.slice(1).join(' vs ');
                 leftNames = wrestlerNamesFromSide(leftSide).map(function (p) { return p.name; });
-                rightNames = wrestlerNamesFromSide(rightSide).map(function (p) { return p.name; });
+                rightNames = [];
+                sides.slice(1).forEach(function (opponent) {
+                    wrestlerNamesFromSide(opponent).forEach(function (p) { rightNames.push(p.name); });
+                });
                 if (leftNames.length === 1 && /\(c\)/i.test(leftSide)) leftNames[0] += ' (c)';
                 if (rightNames.length === 1 && /\(c\)/i.test(rightSide)) rightNames[0] += ' (c)';
             }
