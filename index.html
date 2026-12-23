@@ -4453,6 +4453,35 @@ const WMD_CRITERIA_FIELDS = [
             return pleFamilyName(showName).normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
         }
 
+        // Каноническое написание названий серий PLE в интерфейсе.
+        function pleFamilyDisplay(showName) {
+            const key = pleFamilyKey(showName);
+            const official = {
+                'night of champions': 'Night of Champions',
+                'money in the bank': 'Money in the Bank',
+                'royal rumble': 'Royal Rumble',
+                'wrestlemania': 'WrestleMania',
+                'elimination chamber': 'Elimination Chamber',
+                'survivor series': 'Survivor Series',
+                'clash at the castle': 'Clash at the Castle',
+                'crown jewel': 'Crown Jewel',
+                'king of the ring': 'King of the Ring',
+                'queen of the ring': 'Queen of the Ring',
+                'backlash': 'Backlash',
+                'bad blood': 'Bad Blood',
+                'judgment day': 'Judgment Day',
+                'great american bash': 'The Great American Bash',
+                'great balls of fire': 'Great Balls of Fire',
+                'payback': 'Payback',
+                'fastlane': 'Fastlane',
+                'extreme rules': 'Extreme Rules',
+                'hell in a cell': 'Hell in a Cell',
+                'tables ladders chairs': 'TLC: Tables, Ladders & Chairs'
+            };
+            if (official[key]) return official[key];
+            return pleFamilyName(showName).replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); });
+        }
+
         function pleFamiliesFor(promo, statsMap, year) {
             const byFam = {};
             const ownedShows = {};
@@ -4486,7 +4515,7 @@ const WMD_CRITERIA_FIELDS = [
             Object.keys(ownedShows).forEach(function (name) {
                 const fam = pleFamilyName(name);
                 const famKey = pleFamilyKey(name);
-                if (!byFam[famKey]) byFam[famKey] = { family: fam, count: 0, lastDate: '', editions: 0 };
+                if (!byFam[famKey]) byFam[famKey] = { family: pleFamilyDisplay(fam), count: 0, lastDate: '', editions: 0 };
                 byFam[famKey].count += ownedShows[name].count;
                 const ld = ownedShows[name].lastDate;
                 if (ld > byFam[famKey].lastDate) byFam[famKey].lastDate = ld;
@@ -4577,7 +4606,7 @@ const WMD_CRITERIA_FIELDS = [
                         '<div class="show-card-meta">матчей в базе: ' + rec.count + showRatingsPillsHtml(name) + '</div></a>';
                 }).join('');
                 wrap.innerHTML =
-                    '<div class="home-section-head"><h3>' + escapeHtml(famKey) + '</h3>' +
+                    '<div class="home-section-head"><h3>' + escapeHtml(pleFamilyDisplay(familyParam)) + '</h3>' +
                     '<a class="home-more-link" href="' + backHref + '">\u2190 Назад к списку PLE</a></div>' +
                     '<p class="promo-lead">Все выпуски \u00AB' + escapeHtml(famKey) + '\u00BB (' + escapeHtml(promo.name) + ').</p>' +
                     (editionCards ? '<div class="shows-grid">' + editionCards + '</div>' : '<div class="empty-state">Выпуски пока не добавлены.</div>');
