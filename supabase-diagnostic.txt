@@ -1,0 +1,1 @@
+DNS: ('uijpxptiftgqphjxrobi.supabase.co', [], ['104.18.38.10', '172.64.149.246'])\n/auth/v1/health HTTP 401 {"message":"No API key found in request","hint":"No `apikey` request header or url param was found."}\n/rest/v1/ HTTP 401 {"message":"No API key found in request","hint":"No `apikey` request header or url param was found."}
