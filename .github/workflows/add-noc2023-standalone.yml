@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/add-noc2023-standalone.yml'
+      - 'scripts/add-noc2023-standalone.py'
 permissions:
   contents: write
   actions: read
