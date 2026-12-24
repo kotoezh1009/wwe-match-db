@@ -1010,6 +1010,20 @@
             line-height: 18px;
             text-align: center;
         }
+
+        .participants-editor.is-tag-team #participantsLeftList .participant-row + .participant-row,
+        .participants-editor.is-tag-team #participantsRightList .participant-row + .participant-row {
+            margin-top: 8px;
+        }
+        .participants-editor.is-tag-team #participantsLeftList .participant-row + .participant-row::before,
+        .participants-editor.is-tag-team #participantsRightList .participant-row + .participant-row::before {
+            content: none;
+            display: none;
+        }
+        .participants-editor.is-tag-team .participants-side-title {
+            color: var(--red-primary);
+        }
+
         .participant-field {
             position: relative;
             flex: 1 1 auto;
@@ -5619,6 +5633,17 @@ let participantsOriginalValue = '';
 
         function applyParticipantSlotsForMatchType(type) {
             const counts = participantSlotsForMatchType(type);
+            const isTagTeam = /^tag team \d+ vs \d+$/i.test(String(type || '').trim());
+            const editor = document.querySelector('.participants-editor');
+            if (editor) editor.classList.toggle('is-tag-team', isTagTeam);
+            const sideTitles = document.querySelectorAll('.participants-side-title');
+            if (sideTitles.length >= 2) {
+                sideTitles[0].textContent = isTagTeam ? 'Команда 1' : 'Слева';
+                sideTitles[1].textContent = isTagTeam ? 'Команда 2' : 'Справа';
+            }
+            document.querySelectorAll('.participants-add-btn').forEach(function (button) {
+                button.textContent = isTagTeam ? '+ Добавить напарника' : '+ Добавить противника';
+            });
             [['left', counts[0]], ['right', counts[1]]].forEach(function (entry) {
                 const side = entry[0], required = entry[1];
                 const list = document.getElementById(side === 'left' ? 'participantsLeftList' : 'participantsRightList');
