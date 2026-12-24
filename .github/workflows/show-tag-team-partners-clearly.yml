@@ -1,0 +1,38 @@
+name: Show tag team partners clearly
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'scripts/show-tag-team-partners-clearly.py'
+      - '.github/workflows/show-tag-team-partners-clearly.yml'
+permissions:
+  contents: write
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Patch and validate
+        run: |
+          python scripts/show-tag-team-partners-clearly.py
+          python - <<'PY'
+          from pathlib import Path
+          import re, subprocess
+          s=Path('index.html').read_text(encoding='utf-8')
+          blocks=re.findall(r'<script(?:\\s[^>]*)?>([\\s\\S]*?)</script>',s,re.I)
+          Path('/tmp/site-inline.js').write_text('\\n'.join(blocks),encoding='utf-8')
+          subprocess.run(['node','--check','/tmp/site-inline.js'],check=True)
+          assert "editor.classList.toggle('is-tag-team', isTagTeam)" in s
+          assert "isTagTeam ? '+ Добавить напарника'" in s
+          assert '.participants-editor.is-tag-team #participantsLeftList .participant-row + .participant-row::before' in s
+          PY
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git commit -m "Display tag team members as partners" || exit 0
+          git push
