@@ -1520,7 +1520,7 @@
                 <h2 id="matchModalTitle" class="modal-title">Добавить матч</h2>
                 <button class="modal-close" data-close="matchModal" type="button">&times;</button>
             </div>
-            <form id="matchForm">
+            <form id="matchForm" novalidate>
                 <div class="modal-body">
                     <div class="form-grid">
                         <div class="form-group">
@@ -1607,24 +1607,24 @@
                                 <div class="wmd-criteria-grid">
                                     <div class="wmd-criterion">
                                         <label for="f_wmd_quality">Качество</label>
-                                        <input id="f_wmd_quality" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="0–10" class="input">
+                                        <input id="f_wmd_quality" type="number" min="0" max="10" step="0.01" inputmode="decimal" placeholder="0–10" class="input">
                                     </div>
                                     <div class="wmd-criterion">
                                         <label for="f_wmd_structure">Структура</label>
-                                        <input id="f_wmd_structure" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="0–10" class="input">
+                                        <input id="f_wmd_structure" type="number" min="0" max="10" step="0.01" inputmode="decimal" placeholder="0–10" class="input">
                                     </div>
                                     <div class="wmd-criterion">
                                         <label for="f_wmd_spectacle">Зрелищность</label>
-                                        <input id="f_wmd_spectacle" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="0–10" class="input">
+                                        <input id="f_wmd_spectacle" type="number" min="0" max="10" step="0.01" inputmode="decimal" placeholder="0–10" class="input">
                                     </div>
                                     <div class="wmd-criterion">
                                         <label for="f_wmd_emotion">Эмоциональность</label>
-                                        <input id="f_wmd_emotion" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="0–10" class="input">
+                                        <input id="f_wmd_emotion" type="number" min="0" max="10" step="0.01" inputmode="decimal" placeholder="0–10" class="input">
                                     </div>
                                 </div>
                                 <div class="wmd-criterion">
                                     <label for="f_wmd_personal">Личная оценка</label>
-                                    <input id="f_wmd_personal" type="number" min="0" max="10" step="0.1" inputmode="decimal" placeholder="0–10" class="input">
+                                    <input id="f_wmd_personal" type="number" min="0" max="10" step="0.01" inputmode="decimal" placeholder="0–10" class="input">
                                 </div>
                                 <div class="wmd-average">
                                     <span>Итоговая оценка WMD:</span>
@@ -5819,6 +5819,25 @@ let participantsOriginalValue = '';
             }
             if (!supabaseClient) {
                 showToast('Не удалось подключиться к базе данных. Обновите страницу и войдите в аккаунт администратора снова.');
+                return;
+            }
+
+            // novalidate lets this handler explain invalid fields instead of the browser
+            // silently blocking submission (for example, old WMD ratings with 2 decimals).
+            const matchForm = document.getElementById('matchForm');
+            if (matchForm && !matchForm.reportValidity()) {
+                const invalidField = matchForm.querySelector(':invalid');
+                if (invalidField) {
+                    const fieldId = invalidField.id || '';
+                    const label = fieldId
+                        ? matchForm.querySelector('label[for="' + fieldId + '"]')
+                        : null;
+                    const fieldName = label ? label.textContent.trim() : (invalidField.placeholder || 'одно из полей формы');
+                    showToast('Проверьте поле «' + fieldName + '»: ' + (invalidField.validationMessage || 'неверное значение.'));
+                    try { invalidField.focus(); } catch (_) {}
+                } else {
+                    showToast('Проверьте обязательные поля формы.');
+                }
                 return;
             }
 
