@@ -2627,11 +2627,8 @@ const NEWS_ITEMS = [
             const requestBody = (body !== undefined && body !== null) ? JSON.stringify(body) : undefined;
             // Записи могут обрабатываться дольше чтения, особенно когда Supabase просыпается
             // после простоя. Таймер действует до полного чтения ответа, а не только до headers.
-            // PATCH updates are sent only once: retrying a timed-out update can make the
-            // Save button wait twice and may repeat a request that the database already applied.
-            const timeoutMs = method === 'PATCH' ? 20000
-                : ((method === 'POST' || method === 'DELETE') ? 60000 : 20000);
-            const maxAttempts = (method === 'GET' || method === 'HEAD') ? 2 : 1;
+            const timeoutMs = (method === 'POST' || method === 'PATCH' || method === 'DELETE') ? 60000 : 20000;
+            const maxAttempts = (method === 'GET' || method === 'HEAD' || method === 'PATCH') ? 2 : 1;
             let lastRequestError = null;
             for (let attempt = 1; attempt <= maxAttempts; attempt++) {
                 const controller = new AbortController();
@@ -5901,10 +5898,7 @@ let participantsOriginalValue = '';
                 showToast('Не найдена кнопка сохранения. Закройте форму и откройте её заново.');
                 return;
             }
-            const originalSaveBtnText = saveBtn.textContent || 'Сохранить';
             saveBtn.disabled = true;
-            saveBtn.textContent = 'Сохранение…';
-            saveBtn.setAttribute('aria-busy', 'true');
 
             let error = null;
             let criteriaFallbackUsed = false;
@@ -6037,8 +6031,6 @@ let participantsOriginalValue = '';
                 firstResult = await saveWithTimeout(payload);
             } catch (submitErr) {
                 saveBtn.disabled = false;
-                saveBtn.textContent = originalSaveBtnText;
-                saveBtn.removeAttribute('aria-busy');
                 showToast('Ошибка сохранения: ' + ((submitErr && submitErr.message) ? submitErr.message : String(submitErr)));
                 return;
             }
@@ -6058,8 +6050,6 @@ let participantsOriginalValue = '';
             }
 
             saveBtn.disabled = false;
-            saveBtn.textContent = originalSaveBtnText;
-            saveBtn.removeAttribute('aria-busy');
 
             if (error) {
                 // кнопка уже разблокирована выше — форма снова пригодна для повторной попытки
