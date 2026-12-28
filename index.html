@@ -5331,8 +5331,10 @@ let participantsOriginalValue = '';
             if (!left.length || !right.length) {
                 throw new Error('Заполните участников слева и справа.');
             }
-            // Левая сторона может быть командой, каждый участник справа — отдельный соперник.
-            return left.join(' & ') + ' vs ' + right.join(' vs ');
+            const matchType = String((document.getElementById('f_match_type') || {}).value || '').trim();
+            const isTagTeam = /^tag team \d+ vs \d+$/i.test(matchType);
+            // В тег-матче участники внутри обеих команд соединяются через &, между командами — vs.
+            return left.join(' & ') + ' vs ' + right.join(isTagTeam ? ' & ' : ' vs ');
         }
 
         function updateParticipantsHidden() {
