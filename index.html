@@ -2669,7 +2669,8 @@ const NEWS_ITEMS = [
             } else if (state.op === 'update') {
                 method = 'PATCH'; body = state.payload; headers['Prefer'] = state.returning ? 'return=representation' : 'return=minimal';
             } else if (state.op === 'delete') {
-                method = 'DELETE'; headers['Prefer'] = 'return=minimal';
+                method = 'DELETE'; headers['Prefer'] = state.returning ? 'return=representation' : 'return=minimal';
+                if (state.returning) params.push('select=' + encodeURIComponent(state.columns || '*'));
             }
             state.filters.forEach(function (f) { params.push(f); });
             if (state.orders.length) params.push('order=' + state.orders.join(','));
@@ -2688,7 +2689,7 @@ const NEWS_ITEMS = [
             const state = { table: table, op: 'select', payload: null, columns: '*', filters: [], orders: [], singleMode: null, onConflict: null };
             const builder = {
                 select: function (cols) {
-                    if (state.op === 'insert' || state.op === 'upsert' || state.op === 'update') { state.returning = true; }
+                    if (state.op === 'insert' || state.op === 'upsert' || state.op === 'update' || state.op === 'delete') { state.returning = true; }
                     else { state.op = 'select'; }
                     state.columns = cols || '*';
                     return builder;
@@ -6125,26 +6126,75 @@ let participantsOriginalValue = '';
         }
 
         async function handleDeleteCurrentMatch() {
-            if (!isAdmin || !currentDetailMatch) return;
-            if (isEmbeddedMatch(currentDetailMatch)) {
-                showToast('Этот матч встроен в сайт и не хранится в базе: удаление недоступно. При редактировании создаётся копия в базе.');
+            if (!isAdmin || !currentDetailMatch || !supabaseClient) return;
+            const target = currentDetailMatch;
+            if (isEmbeddedMatch(target)) {
+                showToast('Этот матч встроен в сайт, а не хранится в базе. Удалять его нужно из встроенного каталога.');
                 return;
             }
             const confirmed = window.confirm('Удалить этот матч из базы данных? Действие необратимо.');
             if (!confirmed) return;
 
-            const { error } = await supabaseClient
-                .from('matches')
-                .delete()
-                .eq('id', currentDetailMatch.id);
-
-            if (error) {
-                showToast('Ошибка удаления: ' + error.message);
-                return;
+            const deleteBtn = document.getElementById('deleteMatchBtn');
+            const originalText = deleteBtn ? deleteBtn.textContent : '';
+            if (deleteBtn) {
+                deleteBtn.disabled = true;
+                deleteBtn.textContent = 'Удаление…';
             }
 
-            if (syncChannel) syncChannel.postMessage('deleted');
-            window.location.href = './';
+            try {
+                const result = await withDbTimeout(
+                    supabaseClient.from('matches')
+                        .delete()
+                        .eq('id', target.id)
+                        .select('*'),
+                    20000,
+                    { data: null, error: { message: 'Supabase не подтвердил удаление за 20 секунд.' } }
+                );
+
+                if (result.error) {
+                    showToast('Ошибка удаления: ' + result.error.message);
+                    return;
+                }
+
+                const deletedRows = Array.isArray(result.data)
+                    ? result.data
+                    : (result.data ? [result.data] : []);
+
+                // RLS может молча отфильтровать DELETE и вернуть HTTP 204 без ошибки.
+                // Поэтому пустой ответ проверяем отдельным публичным SELECT.
+                if (deletedRows.length === 0) {
+                    let check;
+                    try {
+                        check = await withDbTimeout(
+                            supabaseClient.from('matches').select('id').eq('id', target.id).maybeSingle(),
+                            10000,
+                            { data: null, error: { message: 'Не удалось проверить наличие матча после DELETE.' } }
+                        );
+                    } catch (checkErr) {
+                        check = { data: null, error: { message: (checkErr && checkErr.message) || String(checkErr) } };
+                    }
+
+                    if (check.error) {
+                        showToast('Удаление не подтверждено: ' + check.error.message);
+                        return;
+                    }
+                    if (check.data) {
+                        showToast('Матч не удалён: Supabase не разрешил удаление этой записи. Проверьте политику RLS DELETE для таблицы matches.');
+                        return;
+                    }
+                }
+
+                if (syncChannel) syncChannel.postMessage('deleted');
+                window.location.href = './';
+            } catch (err) {
+                showToast('Ошибка удаления: ' + ((err && err.message) ? err.message : String(err)));
+            } finally {
+                if (deleteBtn && document.body.contains(deleteBtn)) {
+                    deleteBtn.disabled = false;
+                    deleteBtn.textContent = originalText || 'Удалить матч';
+                }
+            }
         }
 
         async function handleExportJson() {
