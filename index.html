@@ -1422,6 +1422,7 @@
 
         <section id="listView" class="hidden">
             <div id="wm42Videos" class="wm42-videos hidden"></div>
+            <div id="showScopeActions" class="detail-topbar hidden"></div>
             <div id="matchesToolbar" class="toolbar">
                 <input id="searchInput" type="search" class="input" placeholder="Поиск по участникам, шоу, победителю, титулу...">
                 <select id="showFilter" class="select">
@@ -5278,21 +5279,53 @@ const WMD_CRITERIA_FIELDS = [
             }
         }
 
+        function isRemovedTlcMatch(match) {
+            if (!match) return false;
+            const show = String(match.show_name || '').trim().toLowerCase();
+            const participants = String(match.participants || '').toLowerCase()
+                .replace(/\\(c\\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim().replace(/\\s+/g, ' ');
+            return show === 'tlc 2009' &&
+                (participants === 'r truth vs cm punk' || participants === 'cm punk vs r truth');
+        }
+
         function renderMatchesTable() {
             const query = document.getElementById('searchInput').value.trim().toLowerCase();
             const selectedShow = document.getElementById('showFilter').value;
             const titleMode = document.getElementById('titleFilter').value;
             const sortMode = document.getElementById('sortSelect').value;
             const wm42Mode = isWm42ListMode();
+            const familyParam = String(urlParams.get('family') || '').trim();
             const wm42ShowName = ['WrestleMania 26', 'WrestleMania 27', 'WrestleMania 28', 'WrestleMania 29', 'WrestleMania 30', 'WrestleMania 31', 'WrestleMania 32', 'WrestleMania 33', 'WrestleMania 34', 'WrestleMania 35', 'WrestleMania 36', 'WrestleMania 37', 'WrestleMania 38', 'WrestleMania 39', 'WrestleMania 40', 'WrestleMania 42', 'WrestleMania 2025', 'Money In The Bank 2020', 'Money In The Bank 2021', 'Money In The Bank 2022', 'Money In The Bank 2023', 'Money In The Bank 2024', 'Money In The Bank 2025', 'Money In The Bank 2026', 'Royal Rumble 2020', 'Royal Rumble 2021', 'Royal Rumble 2022', 'Royal Rumble 2023', 'Royal Rumble 2024', 'Royal Rumble 2025', 'Royal Rumble 2026', 'Elimination Chamber 2020', 'Elimination Chamber 2021', 'Elimination Chamber 2022', 'Elimination Chamber 2023', 'Elimination Chamber 2024', 'Elimination Chamber 2025', 'Night of Champions 2025'].indexOf((selectedShow || '').trim()) !== -1 ? (selectedShow || '').trim() : String(urlParams.get('show') || '').trim();
 
             const promoParam = PROMOTIONS.find(p => p.id === urlParams.get('promo')) || null;
+            const scopeActions = document.getElementById('showScopeActions');
+            const scopedShowName = String(selectedShow || urlParams.get('show') || '').trim();
+            const scopedPromo = PROMOTIONS.find(function (p) {
+                return scopedShowName && promoOwnsShow(p, scopedShowName) &&
+                    (!p.weekly || p.weekly.indexOf(scopedShowName) === -1);
+            });
+            if (scopeActions) {
+                if (scopedPromo && scopedShowName) {
+                    const familyName = pleFamilyName(scopedShowName);
+                    const familyKey = pleFamilyKey(scopedShowName);
+                    const promoQuery = 'promo=' + encodeURIComponent(scopedPromo.id);
+                    scopeActions.classList.remove('hidden');
+                    scopeActions.innerHTML =
+                        '<a class="btn btn-sm" href="index.html?view=list&' + promoQuery + '&family=' + encodeURIComponent(familyName) + '">Все матчи этого PLE</a>' +
+                        '<a class="btn btn-sm" href="index.html?view=shows&' + promoQuery + '&family=' + encodeURIComponent(familyName) + '">Все выпуски PLE</a>';
+                } else {
+                    scopeActions.classList.add('hidden');
+                    scopeActions.innerHTML = '';
+                }
+            }
             let filtered = allMatches.filter(m => {
                 if (presetDateFilter && String(m.match_date || '') !== presetDateFilter) return false;
                 if (promoParam && !wm42Mode && !promoOwnsShow(promoParam, m.show_name, m)) return false;
                 if (wm42Mode) {
                     if ((m.show_name || '').trim() !== wm42ShowName) return false;
                 } else if (selectedShow && (m.show_name || '').trim() !== selectedShow) return false;
+                if (familyParam && pleFamilyKey(m.show_name || '') !== pleFamilyKey(familyParam)) return false;
+                if (isRemovedTlcMatch(m)) return false;
                 if (!wm42Mode && titleMode === 'titled' && !(m.championship && m.championship.trim() !== '')) return false;
 
                 if (!wm42Mode && query) {
