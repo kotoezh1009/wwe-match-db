@@ -1733,7 +1733,7 @@ const __WMD_IMG_28='assets/wrestlers/86511638bbe9dd742455.webp';
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_h_HDGyLo9IIFKCg92CKIjg_W8xwh3m_';
         const ADMIN_UID = '8b6a9674-da29-49ff-87f7-654787e24ea1';
         // Метка сборки: видна в подвале. Помогает понять, какая версия страницы открыта в браузере.
-        const BUILD_STAMP = 'build 2026-12-28 (team separator data repair)';
+        const BUILD_STAMP = 'build 2026-12-28 (SmackDown logo detection fix)';
         function applyBuildStamp() {
             const stampEl = document.getElementById('buildStamp');
             if (stampEl) stampEl.textContent = ' · ' + BUILD_STAMP;
@@ -3293,6 +3293,17 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             if (exact) return exact;
 
             const normalized = plainName.toLowerCase().replace(/\s+/g, ' ').trim();
+            // Еженедельные WWE-шоу могут быть записаны с датой, номером выпуска
+            // или дополнительным уточнением — в таком случае сохраняем их фирменный логотип.
+            if (/^(?:friday\s+night\s+)?smackdown(?:\b|\s|[:|–—-])/i.test(normalized)) {
+                return SHOW_LOGOS['smackdown'];
+            }
+            if (/^(?:monday\s+night\s+)?raw(?:\b|\s|[:|–—-])/i.test(normalized)) {
+                return SHOW_LOGOS['raw'];
+            }
+            if (/^nxt(?:\b|\s|[:|–—-])/i.test(normalized)) {
+                return SHOW_LOGOS['nxt'];
+            }
             if (/\bcollision\b/.test(normalized)) {
                 return SHOW_LOGOS['collision'];
             }
@@ -4646,13 +4657,19 @@ const WMD_CRITERIA_FIELDS = [
             const normalized = normalizedPromotionShowName(name);
             const weeklyPromo = PROMOTIONS.find(function (promo) {
                 return (promo.weekly || []).some(function (weeklyName) {
-                    return normalizedPromotionShowName(weeklyName) === normalized;
+                    const weeklyNormalized = normalizedPromotionShowName(weeklyName);
+                    return weeklyNormalized === normalized
+                        || normalized.indexOf(weeklyNormalized + ' ') === 0
+                        || normalized.indexOf(weeklyNormalized + ':') === 0
+                        || normalized.indexOf(weeklyNormalized + ' —') === 0
+                        || normalized.indexOf(weeklyNormalized + ' –') === 0;
                 });
             });
             if (weeklyPromo) return weeklyPromo.id;
 
             const plainName = showNameWithoutPromotionPrefix(name);
-            const plainLower = plainName.toLowerCase();
+            const plainLower = plainName.toLowerCase().replace(/\s+/g, ' ').trim();
+            if (/^(?:monday\s+night\s+)?raw(?:\b|\s|[:|–—-])|^(?:friday\s+night\s+)?smackdown(?:\b|\s|[:|–—-])|^nxt(?:\b|\s|[:|–—-])/i.test(plainLower)) return 'wwe';
             if (/^(?:collision|dynamite)\b/.test(plainLower) || /\bholiday\s+bash\b/.test(plainLower)) return 'aew';
             if (isWwePleShow(plainName) || isNxtPleFamily(pleFamilyName(plainName))) return 'wwe';
             if (isAewPleShow(plainName)) return 'aew';
