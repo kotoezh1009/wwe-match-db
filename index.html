@@ -1471,7 +1471,7 @@
 
         <section id="detailView" class="hidden">
             <div class="detail-topbar">
-                <a href="index.html?view=list" class="btn btn-sm">← Ко всем матчам</a>
+                <a id="detailBackToShowBtn" href="index.html?view=list" class="btn btn-sm">← Ко всем матчам выпуска</a>
                 <div id="detailAdminActions" class="header-actions hidden">
                     <button id="editMatchBtn" class="btn btn-primary btn-sm" type="button">Редактировать матч</button>
                     <button id="deleteMatchBtn" class="btn btn-danger btn-sm" type="button">Удалить матч</button>
@@ -5488,6 +5488,14 @@ const WMD_CRITERIA_FIELDS = [
             }
 
             currentDetailMatch = data;
+            const detailBackBtn = document.getElementById('detailBackToShowBtn');
+            if (detailBackBtn) {
+                const showName = String(data.show_name || '').trim();
+                detailBackBtn.href = showName
+                    ? 'index.html?view=list&show=' + encodeURIComponent(showName)
+                    : 'index.html?view=list';
+                detailBackBtn.textContent = showName ? '← Ко всем матчам выпуска' : '← Ко всем матчам';
+            }
             if (data && data.id) recentSavedMatches[String(matchId)] = data;
             applyBuildStamp();
             document.title = `${royalRumbleDisplayTitle(data) || data.participants} — WWE Match Database`;
