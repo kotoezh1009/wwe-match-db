@@ -3005,7 +3005,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             'tlc 2017': 'https://www.wwe.com/f/all/2017/10/20171020_TLC_tunein_UPDATED_tonight--a27d75598e197dc01a35fb328f08f512.jpg',
             'tlc 2018': 'https://m.media-amazon.com/images/M/MV5BYTgxN2ZlYzUtNDIzOS00NzA2LWI1MDMtZmRkZmEwYjEzZGZjXkEyXkFqcGc%40._V1_.jpg',
             'tlc 2019': 'https://m.media-amazon.com/images/M/MV5BYTAyMDEzYzEtY2IxOS00OTg4LWI3MWQtMjg4YjFmNTc3MWE3XkEyXkFqcGc%40._V1_.jpg',
-            'tlc 2020': 'https://legacymedia.sportsplatform.io/img/images/photos/003/895/253/7cd4e2fbf57943ffea0e900afd2dd01c_crop_north.jpg?1607444475=&h=2000&w=3800', 'nxt tlc': __WMD_NXTLC_LOGO, 'worlds collide: doomsday 2026': __WMD_WCD_LOGO, 'worlds collide: doomsday': __WMD_WCD_LOGO, 'revolution': __WMD_REV_LOGO, 'revolution 2020': __WMD_REV_LOGO, 'revolution 2021': __WMD_REV_LOGO, 'revolution 2022': __WMD_REV_LOGO, 'revolution 2023': __WMD_REV_LOGO, 'revolution 2024': __WMD_REV_LOGO, 'revolution 2025': __WMD_REV_LOGO, 'revolution 2026': __WMD_REV_LOGO, 'guerra de titanes': __WMD_GT_LOGO, 'guerra de titanes 2026': __WMD_GT_LOGO, 'worlds end': __WMD_WE_LOGO, 'worlds end 2026': __WMD_WE_LOGO,
+            'tlc 2020': 'https://www.wwe.com/f/styles/og_image/public/2018/12/vmssg_f93yf--4f28d1d26958edd8f84d53b8aa2ddb1d.jpg', 'nxt tlc': __WMD_NXTLC_LOGO, 'worlds collide: doomsday 2026': __WMD_WCD_LOGO, 'worlds collide: doomsday': __WMD_WCD_LOGO, 'revolution': __WMD_REV_LOGO, 'revolution 2020': __WMD_REV_LOGO, 'revolution 2021': __WMD_REV_LOGO, 'revolution 2022': __WMD_REV_LOGO, 'revolution 2023': __WMD_REV_LOGO, 'revolution 2024': __WMD_REV_LOGO, 'revolution 2025': __WMD_REV_LOGO, 'revolution 2026': __WMD_REV_LOGO, 'guerra de titanes': __WMD_GT_LOGO, 'guerra de titanes 2026': __WMD_GT_LOGO, 'worlds end': __WMD_WE_LOGO, 'worlds end 2026': __WMD_WE_LOGO,
 
             'raw': __WMD_IMG10,
             'monday night raw': __WMD_IMG10,
@@ -5027,7 +5027,7 @@ const WMD_CRITERIA_FIELDS = [
             if (pleYear) href += '&year=' + encodeURIComponent(pleYear);
             return '<a class="show-card show-card--ple" href="' + href + '">' +
                 (hasLogo ? '<div class="show-card-logo">' + showLogoHtml(fam.family) + '</div>' : '<div class="show-card-name">' + escapeHtml(fam.family) + '</div>') +
-                '<div class="show-card-ratings">' + pleFamilyCagematchPillHtml(fam.family) + '</div>' +
+                '',
                 (fam.lastDate ? '<div class="show-card-meta">последний выпуск: ' + escapeHtml(formatDateRu(fam.lastDate)) + '</div>' : '') +
                 '<div class="show-card-meta">выпусков: ' + fam.editions + ' \u00B7 матчей в базе: ' + fam.count + '</div>' +
                 '</a>';
@@ -5119,7 +5119,7 @@ const WMD_CRITERIA_FIELDS = [
                         (hasLogo ? '<div class="show-card-logo">' + showLogoHtml(logoName) + '</div>' : '<div class="show-card-name">' + escapeHtml(displayName) + '</div>') +
                         (famKey === 'tlc' ? '<div class="show-card-name">' + escapeHtml(displayName) + '</div>' : '') +
                         (dateText ? '<div class="show-card-meta">' + escapeHtml(dateText) + '</div>' : '') +
-                        '<div class="show-card-meta">матчей в базе: ' + rec.count + showRatingsPillsHtml(name) + '</div></a>';
+                        '<div class="show-card-meta">матчей в базе: ' + rec.count + '</div></a>';
                 }).join('');
                 wrap.innerHTML =
                     '<div class="home-section-head"><h3>' + escapeHtml(pleFamilyDisplay(familyParam)) + '</h3>' +
@@ -5311,7 +5311,7 @@ const WMD_CRITERIA_FIELDS = [
                     const promoQuery = 'promo=' + encodeURIComponent(scopedPromo.id);
                     scopeActions.classList.remove('hidden');
                     scopeActions.innerHTML =
-                        '<a class="btn btn-sm" href="index.html?view=list&' + promoQuery + '&family=' + encodeURIComponent(familyName) + '">Все матчи этого PLE</a>' +
+                        '<a class="btn btn-sm" href="index.html?view=shows&' + promoQuery + '&family=' + encodeURIComponent(familyName) + '">Все матчи этого PLE</a>' +
                         '<a class="btn btn-sm" href="index.html?view=shows&' + promoQuery + '&family=' + encodeURIComponent(familyName) + '">Все выпуски PLE</a>';
                 } else {
                     scopeActions.classList.add('hidden');
