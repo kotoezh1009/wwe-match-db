@@ -1733,7 +1733,7 @@ const __WMD_IMG_28='assets/wrestlers/86511638bbe9dd742455.webp';
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_h_HDGyLo9IIFKCg92CKIjg_W8xwh3m_';
         const ADMIN_UID = '8b6a9674-da29-49ff-87f7-654787e24ea1';
         // Метка сборки: видна в подвале. Помогает понять, какая версия страницы открыта в браузере.
-        const BUILD_STAMP = 'build 2026-12-22 11:45 (no-flash v8)';
+        const BUILD_STAMP = 'build 2026-12-28 (team separator data repair)';
         function applyBuildStamp() {
             const stampEl = document.getElementById('buildStamp');
             if (stampEl) stampEl.textContent = ' · ' + BUILD_STAMP;
@@ -2513,6 +2513,9 @@ const NEWS_ITEMS = [
         let supabaseClient = null;
         let isAdmin = false;
         let allMatches = [];
+        let matchesDatabaseLoaded = false;
+        let tagTeamRepairRunning = false;
+        let tagTeamRepairFinished = false;
         let currentDetailMatch = null;
         let editingMatchId = null;
 
@@ -4154,6 +4157,11 @@ const WMD_CRITERIA_FIELDS = [
             if (user && !isAdmin) {
                 showToast('У этой учётной записи нет прав администратора.');
             }
+            // Если администратор вошёл после загрузки списка, проверяем и исправляем старые
+            // записи командных матчей сразу после подтверждённой загрузки данных из Supabase.
+            if (isAdmin && matchesDatabaseLoaded) {
+                repairLegacyTagTeamParticipants();
+            }
         }
 
         function embeddedMatchKey(m) {
@@ -4186,6 +4194,94 @@ const WMD_CRITERIA_FIELDS = [
                 Promise.resolve(promiseLike),
                 new Promise(function (resolve) { setTimeout(function () { resolve(fallback); }, ms); })
             ]);
+        }
+
+        // В старой версии формы участники второй команды в Tag Team-матчах
+        // ошибочно соединялись через "vs". В многокомандных матчах "vs" разделяет
+        // команды по правилам самого матча, поэтому такие типы не трогаем.
+        function correctedLegacyTagTeamParticipants(match) {
+            const type = String((match && match.match_type) || '').trim();
+            const value = String((match && match.participants) || '').trim();
+            if (!/tag\s+team/i.test(type) || !value) return null;
+            if (/triple|fatal|four[-\s]?way|turmoil|elimination\s+chamber|war\s*games?|gauntlet/i.test(type)) return null;
+            const sides = value.split(/\s+vs\.?\s+/i).map(function (side) { return side.trim(); }).filter(Boolean);
+            if (sides.length < 3) return null;
+            return sides[0] + ' vs ' + sides.slice(1).join(' & ');
+        }
+
+        async function repairLegacyTagTeamParticipants() {
+            if (!isAdmin || !matchesDatabaseLoaded || !supabaseClient || tagTeamRepairRunning || tagTeamRepairFinished) return;
+            tagTeamRepairRunning = true;
+            const targets = (allMatches || []).filter(function (row) {
+                const id = String((row && row.id) || '').trim();
+                return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
+                    && Boolean(correctedLegacyTagTeamParticipants(row));
+            });
+            let fixed = 0;
+            let failed = 0;
+            const changedIds = [];
+
+            try {
+                for (const row of targets) {
+                    const corrected = correctedLegacyTagTeamParticipants(row);
+                    const result = await withDbTimeout(
+                        supabaseClient.from('matches').update({ participants: corrected }).eq('id', row.id).select('*'),
+                        20000,
+                        { data: null, error: { message: 'Supabase не подтвердил обновление за 20 секунд.' } }
+                    );
+
+                    let saved = Array.isArray(result && result.data)
+                        ? result.data.find(function (item) { return String(item.id) === String(row.id); }) || null
+                        : null;
+
+                    // Пустой ответ UPDATE не считаем успехом: перепроверяем фактическое значение в БД.
+                    if (!saved) {
+                        const check = await withDbTimeout(
+                            supabaseClient.from('matches').select('*').eq('id', row.id).maybeSingle(),
+                            10000,
+                            { data: null, error: { message: 'Не удалось проверить результат обновления.' } }
+                        );
+                        if (!check.error && check.data && String(check.data.participants || '') === corrected) {
+                            saved = check.data;
+                        }
+                    }
+
+                    if (saved && String(saved.participants || '') === corrected) {
+                        row.participants = corrected;
+                        fixed++;
+                        changedIds.push(String(row.id));
+                    } else {
+                        failed++;
+                    }
+                }
+
+                tagTeamRepairFinished = true;
+                if (fixed > 0) {
+                    writeMatchesCache((allMatches || []).filter(function (row) {
+                        return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String((row && row.id) || ''));
+                    }));
+                    showToast('Исправлено прошлых командных матчей: ' + fixed + (failed ? '. Не удалось обновить: ' + failed + '.' : '.'));
+                    if (currentMatchId && changedIds.indexOf(String(currentMatchId)) !== -1) {
+                        loadSingleMatch(currentMatchId);
+                    } else if (currentView === 'list') {
+                        renderMatchesTable();
+                    } else if (currentView === 'shows') {
+                        renderShowsPage();
+                    } else {
+                        renderHomeSections();
+                    }
+                } else if (failed > 0) {
+                    showToast('Найдены матчи с неправильными разделителями, но Supabase не разрешил обновить ' + failed + ' записей. Проверьте права UPDATE.');
+                } else {
+                    showToast('Проверка завершена: командных матчей с ошибочным "vs" не найдено.');
+                }
+            } catch (error) {
+                tagTeamRepairFinished = false;
+                console.error('Legacy tag-team participant repair failed:', error);
+                showToast('Не удалось исправить старые командные матчи: ' + (error && error.message ? error.message : 'ошибка базы данных'));
+            } finally {
+                tagTeamRepairRunning = false;
+            }
         }
 
         function fetchAllMatchesTimed(ms) {
@@ -4221,6 +4317,7 @@ const WMD_CRITERIA_FIELDS = [
             let error = first.error;
 
             if (error) {
+                matchesDatabaseLoaded = false;
                 const cachedRows = readMatchesCache();
                 console.warn('Supabase unavailable, using ' + (cachedRows ? 'cached DB rows' : 'embedded matches') + ':', error && error.message);
                 if (cachedRows && cachedRows.length) {
@@ -4235,6 +4332,7 @@ const WMD_CRITERIA_FIELDS = [
                 }
                 scheduleLateDbReload();
             } else {
+                matchesDatabaseLoaded = true;
                 writeMatchesCache(data || []);
                 allMatches = dedupeMatchRows(data || []);
                 const dbMatchKeys = {};
@@ -4295,6 +4393,12 @@ const WMD_CRITERIA_FIELDS = [
                 row.rating_cagematch = editorial.rating_cagematch;
                 row.notes = editorial.notes;
             });
+
+            // Обычно admin-сессия подтверждается уже после первого чтения; если она готова раньше,
+            // выполняем ту же проверку здесь.
+            if (isAdmin && matchesDatabaseLoaded) {
+                await repairLegacyTagTeamParticipants();
+            }
 
             populateShowFilter(allMatches);
             const presetShow = urlParams.get('show');
