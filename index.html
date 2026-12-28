@@ -3277,7 +3277,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
 
 
         function showNameWithoutPromotionPrefix(showName) {
-            return String(showName || '').trim().replace(/^(?:WWE|AEW|AAA|TNA|NJPW)\\s+/i, '').trim();
+            return String(showName || '').trim().replace(/^(?:WWE|AEW|AAA|TNA|NJPW)\s+/i, '').trim();
         }
 
         function showLogoHtml(showName, extraClass) {
@@ -4513,7 +4513,7 @@ const WMD_CRITERIA_FIELDS = [
 
         function normalizedPromotionShowName(showName) {
             return showNameWithoutPromotionPrefix(showName).normalize('NFKC')
-                .toLowerCase().replace(/\\s+/g, ' ').trim();
+                .toLowerCase().replace(/\s+/g, ' ').trim();
         }
 
         function detectPromotionIdFromShowName(showName) {
