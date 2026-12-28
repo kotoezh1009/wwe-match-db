@@ -3280,10 +3280,27 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             return String(showName || '').trim().replace(/^(?:WWE|AEW|AAA|TNA|NJPW)\s+/i, '').trim();
         }
 
-        function showLogoHtml(showName, extraClass) {
+        // Возвращает логотип шоу по точному названию или по его серии.
+        // Holiday Bash в этом каталоге относится к AEW Collision.
+        function showLogoSource(showName) {
             const rawText = String(showName || '').trim();
             const plainName = showNameWithoutPromotionPrefix(rawText);
-            const src = SHOW_LOGOS[rawText.toLowerCase()] || SHOW_LOGOS[plainName.toLowerCase()];
+            const exact = SHOW_LOGOS[rawText.toLowerCase()] || SHOW_LOGOS[plainName.toLowerCase()];
+            if (exact) return exact;
+
+            const normalized = plainName.toLowerCase().replace(/\s+/g, ' ').trim();
+            if (/\bcollision\b/.test(normalized) || /\bholiday\s+bash\b/.test(normalized)) {
+                return SHOW_LOGOS['collision'];
+            }
+            if (/\bdynamite\b/.test(normalized)) {
+                return SHOW_LOGOS['dynamite'];
+            }
+            return null;
+        }
+
+        function showLogoHtml(showName, extraClass) {
+            const rawText = String(showName || '').trim();
+            const src = showLogoSource(rawText);
             if (!src) return escapeHtml(rawText);
             return '<img loading="lazy" decoding="async" class="show-logo ' + (extraClass || '') + '" src="' + src + '" alt="' + escapeHtml(rawText) + '" title="' + escapeHtml(rawText) + '">';
         }
@@ -3296,10 +3313,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
                 return showLogoHtml(promotionId, extraClass);
             }
             const showName = String(match && match.show_name || '').trim();
-            const plainName = showNameWithoutPromotionPrefix(showName);
-            if (SHOW_LOGOS[showName.toLowerCase()] || SHOW_LOGOS[plainName.toLowerCase()]) {
-                return showLogoHtml(showName, extraClass);
-            }
+            if (showLogoSource(showName)) return showLogoHtml(showName, extraClass);
             if (promotionId && SHOW_LOGOS[promotionId]) return showLogoHtml(promotionId, extraClass);
             return showLogoHtml(showName, extraClass);
         }
@@ -4530,6 +4544,8 @@ const WMD_CRITERIA_FIELDS = [
             if (weeklyPromo) return weeklyPromo.id;
 
             const plainName = showNameWithoutPromotionPrefix(name);
+            const plainLower = plainName.toLowerCase();
+            if (/^(?:collision|dynamite)\b/.test(plainLower) || /\bholiday\s+bash\b/.test(plainLower)) return 'aew';
             if (isWwePleShow(plainName) || isNxtPleFamily(pleFamilyName(plainName))) return 'wwe';
             if (isAewPleShow(plainName)) return 'aew';
             if (isAaaPleShow(plainName)) return 'aaa';
