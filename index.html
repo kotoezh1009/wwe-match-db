@@ -4519,7 +4519,7 @@ const WMD_CRITERIA_FIELDS = [
         function detectPromotionIdFromShowName(showName) {
             const name = String(showName || '').trim();
             if (!name) return null;
-            const explicitPrefix = name.match(/^(WWE|AEW|AAA|TNA|NJPW)\\s+/i);
+            const explicitPrefix = name.match(/^(WWE|AEW|AAA|TNA|NJPW)\s+/i);
             if (explicitPrefix) return explicitPrefix[1].toLowerCase();
             const normalized = normalizedPromotionShowName(name);
             const weeklyPromo = PROMOTIONS.find(function (promo) {
