@@ -6027,25 +6027,50 @@ let participantsOriginalValue = '';
                 return result;
             }
             let firstResult;
+            let savePayload = Object.assign({}, payload);
+            let promotionFallbackUsed = false;
+            let criteriaFallbackTried = false;
             try {
-                firstResult = await saveWithTimeout(payload);
+                firstResult = await saveWithTimeout(savePayload);
             } catch (submitErr) {
                 saveBtn.disabled = false;
                 showToast('Ошибка сохранения: ' + ((submitErr && submitErr.message) ? submitErr.message : String(submitErr)));
                 return;
             }
             error = firstResult.error;
-            if (error && wmdCriteria.count > 0 && /wmd_|PGRST204|schema cache/i.test(String(error.message || ''))) {
-                const fallbackPayload = Object.assign({}, payload);
-                WMD_CRITERIA_FIELDS.forEach(function (field) {
-                    delete fallbackPayload[field.key];
-                });
+
+            // Совместимость со старыми схемами Supabase: если migration для promotion_id
+            // ещё не запускали, не даём необязательному полю блокировать добавление матча.
+            // Аналогично, при отсутствии колонок критериев WMD повторяем запись без них.
+            for (let fallbackAttempt = 0; error && fallbackAttempt < 2; fallbackAttempt++) {
+                const errText = String(error.message || '') + ' ' + String(error.code || '');
+                let fallbackChanged = false;
+
+                if (!promotionFallbackUsed
+                    && Object.prototype.hasOwnProperty.call(savePayload, 'promotion_id')
+                    && /promotion_id/i.test(errText)
+                    && /PGRST204|42703|schema cache|does not exist|could not find/i.test(errText)) {
+                    delete savePayload.promotion_id;
+                    promotionFallbackUsed = true;
+                    fallbackChanged = true;
+                } else if (!criteriaFallbackTried && wmdCriteria.count > 0
+                    && /wmd_|PGRST204|schema cache|does not exist|could not find/i.test(errText)) {
+                    WMD_CRITERIA_FIELDS.forEach(function (field) {
+                        delete savePayload[field.key];
+                    });
+                    criteriaFallbackTried = true;
+                    fallbackChanged = true;
+                }
+
+                if (!fallbackChanged) break;
                 try {
-                    const retryResult = await saveWithTimeout(fallbackPayload);
+                    const retryResult = await saveWithTimeout(savePayload);
                     error = retryResult.error;
-                    criteriaFallbackUsed = !error;
+                    payload = savePayload;
+                    if (!error && criteriaFallbackTried) criteriaFallbackUsed = true;
                 } catch (retryErr) {
                     error = { message: (retryErr && retryErr.message) ? retryErr.message : String(retryErr) };
+                    break;
                 }
             }
 
@@ -6067,9 +6092,14 @@ let participantsOriginalValue = '';
             }
 
             document.getElementById('matchModal').classList.add('hidden');
-            showToast(criteriaFallbackUsed
-                ? 'Матч сохранён. Итоговая оценка WMD записана, но сами критерии — выполните SQL из wmd-criteria-columns.sql'
-                : (editingMatchId ? 'Матч обновлён.' : 'Матч добавлен.'));
+            const saveWarnings = [];
+            if (promotionFallbackUsed) {
+                saveWarnings.push('Внимание: поле промоушена не сохранено, потому что в базе отсутствует promotion_id. Выполните supabase_add_promotion_id.sql.');
+            }
+            if (criteriaFallbackUsed) {
+                saveWarnings.push('Итоговая оценка WMD записана, но сами критерии не сохранены из-за отсутствующих колонок WMD.');
+            }
+            showToast((editingMatchId ? 'Матч обновлён.' : 'Матч добавлен.') + (saveWarnings.length ? ' ' + saveWarnings.join(' ') : ''));
 
             // Диагностика: id строки, в которую реально ушла запись, и оценка из ответа сервера.
             const savedId = (savedRow && savedRow.id) ? savedRow.id : (savedEmbeddedCopyId || editingMatchId || '—');
