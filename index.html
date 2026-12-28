@@ -1376,6 +1376,7 @@
             <div class="header-actions">
                 <span id="adminBadge" class="admin-indicator hidden">Администратор</span>
                 <button id="addMatchBtn" class="btn btn-primary btn-sm hidden" type="button">+ Добавить матч</button>
+                <button id="repairTagTeamsBtn" class="btn btn-sm hidden" type="button" title="Проверить все записи базы и заменить ошибочные разделители внутри команд">Исправить команды</button>
                 <button id="exportJsonBtn" class="btn btn-sm hidden" type="button">Экспорт JSON</button>
                 <button id="importJsonBtn" class="btn btn-sm hidden" type="button">Импорт JSON</button>
                 <input id="importFileInput" type="file" accept=".json,application/json" class="hidden">
@@ -1733,7 +1734,7 @@ const __WMD_IMG_28='assets/wrestlers/86511638bbe9dd742455.webp';
         const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_h_HDGyLo9IIFKCg92CKIjg_W8xwh3m_';
         const ADMIN_UID = '8b6a9674-da29-49ff-87f7-654787e24ea1';
         // Метка сборки: видна в подвале. Помогает понять, какая версия страницы открыта в браузере.
-        const BUILD_STAMP = 'build 2026-12-28 (SmackDown logo detection fix)';
+        const BUILD_STAMP = 'build 2026-12-28 (full tag-team data repair)';
         function applyBuildStamp() {
             const stampEl = document.getElementById('buildStamp');
             if (stampEl) stampEl.textContent = ' · ' + BUILD_STAMP;
@@ -2515,7 +2516,7 @@ const NEWS_ITEMS = [
         let allMatches = [];
         let matchesDatabaseLoaded = false;
         let tagTeamRepairRunning = false;
-        let tagTeamRepairFinished = false;
+        let tagTeamAutoRepairStarted = false;
         let currentDetailMatch = null;
         let editingMatchId = null;
 
@@ -2677,6 +2678,10 @@ const NEWS_ITEMS = [
             }
             state.filters.forEach(function (f) { params.push(f); });
             if (state.orders.length) params.push('order=' + state.orders.join(','));
+            if (state.range) {
+                params.push('limit=' + encodeURIComponent(String(state.range.to - state.range.from + 1)));
+                params.push('offset=' + encodeURIComponent(String(state.range.from)));
+            }
             const path = state.table + (params.length ? ('?' + params.join('&')) : '');
             const res = await restRequest(method, path, body, headers);
             if (res.error) return res;
@@ -2689,7 +2694,7 @@ const NEWS_ITEMS = [
             return res;
         }
         function createQueryBuilder(table) {
-            const state = { table: table, op: 'select', payload: null, columns: '*', filters: [], orders: [], singleMode: null, onConflict: null };
+            const state = { table: table, op: 'select', payload: null, columns: '*', filters: [], orders: [], range: null, singleMode: null, onConflict: null };
             const builder = {
                 select: function (cols) {
                     if (state.op === 'insert' || state.op === 'upsert' || state.op === 'update' || state.op === 'delete') { state.returning = true; }
@@ -2704,6 +2709,12 @@ const NEWS_ITEMS = [
                 order: function (col, options) {
                     const asc = !options || options.ascending !== false;
                     state.orders.push(col + '.' + (asc ? 'asc' : 'desc'));
+                    return builder;
+                },
+                range: function (from, to) {
+                    const start = Math.max(0, Math.floor(Number(from) || 0));
+                    const end = Math.max(start, Math.floor(Number(to) || start));
+                    state.range = { from: start, to: end };
                     return builder;
                 },
                 single: function () { state.singleMode = 'single'; return builder; },
@@ -4144,6 +4155,9 @@ const WMD_CRITERIA_FIELDS = [
             document.getElementById('exportJsonBtn').classList.toggle('hidden', !showListAdminBtns);
             document.getElementById('importJsonBtn').classList.toggle('hidden', !showListAdminBtns);
 
+            const repairTagTeamsBtn = document.getElementById('repairTagTeamsBtn');
+            if (repairTagTeamsBtn) repairTagTeamsBtn.classList.toggle('hidden', !isAdmin);
+
             const detailActions = document.getElementById('detailAdminActions');
             if (detailActions) {
                 detailActions.classList.toggle('hidden', !(isAdmin && currentMatchId && currentDetailMatch));
@@ -4168,10 +4182,11 @@ const WMD_CRITERIA_FIELDS = [
             if (user && !isAdmin) {
                 showToast('У этой учётной записи нет прав администратора.');
             }
-            // Если администратор вошёл после загрузки списка, проверяем и исправляем старые
-            // записи командных матчей сразу после подтверждённой загрузки данных из Supabase.
-            if (isAdmin && matchesDatabaseLoaded) {
-                repairLegacyTagTeamParticipants();
+            // Один автоматический полный проход после подтверждения учётной записи администратора.
+            // Кнопка в шапке позволяет повторить проверку вручную и увидеть итоговый счётчик.
+            if (isAdmin && !tagTeamAutoRepairStarted) {
+                tagTeamAutoRepairStarted = true;
+                repairLegacyTagTeamParticipants(false);
             }
         }
 
@@ -4210,70 +4225,125 @@ const WMD_CRITERIA_FIELDS = [
         // В старой версии формы участники второй команды в Tag Team-матчах
         // ошибочно соединялись через "vs". В многокомандных матчах "vs" разделяет
         // команды по правилам самого матча, поэтому такие типы не трогаем.
+        // Старый обработчик формы соединял участников правой стороны Tag Team через "vs".
+        // Здесь исправляем только обычные двухсторонние командные матчи.
+        // Трёхсторонние, 4-Way, Turmoil, Gauntlet, WarGames и другие multi-team типы пропускаем.
         function correctedLegacyTagTeamParticipants(match) {
             const type = String((match && match.match_type) || '').trim();
             const value = String((match && match.participants) || '').trim();
             if (!/tag\s+team/i.test(type) || !value) return null;
-            if (/triple|fatal|four[-\s]?way|turmoil|elimination\s+chamber|war\s*games?|gauntlet/i.test(type)) return null;
+            if (/triple|three[-\s]?way|fatal|four[-\s]?way|4[-\s]?way|five[-\s]?way|5[-\s]?way|six[-\s]?way|6[-\s]?way|turmoil|elimination\s+chamber|war\s*games?|gauntlet|multi[-\s]?team|scramble/i.test(type)) return null;
             const sides = value.split(/\s+vs\.?\s+/i).map(function (side) { return side.trim(); }).filter(Boolean);
             if (sides.length < 3) return null;
             return sides[0] + ' vs ' + sides.slice(1).join(' & ');
         }
 
-        async function repairLegacyTagTeamParticipants() {
-            if (!isAdmin || !matchesDatabaseLoaded || !supabaseClient || tagTeamRepairRunning || tagTeamRepairFinished) return;
+        async function repairLegacyTagTeamParticipants(manualRun) {
+            if (!isAdmin || !supabaseClient || tagTeamRepairRunning) return;
+            if (!manualRun && tagTeamAutoRepairStarted === false) tagTeamAutoRepairStarted = true;
+
             tagTeamRepairRunning = true;
-            const targets = (allMatches || []).filter(function (row) {
-                const id = String((row && row.id) || '').trim();
-                return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
-                    && Boolean(correctedLegacyTagTeamParticipants(row));
-            });
+            const repairBtn = document.getElementById('repairTagTeamsBtn');
+            const oldButtonText = repairBtn ? repairBtn.textContent : '';
+            if (repairBtn) {
+                repairBtn.disabled = true;
+                repairBtn.textContent = 'Проверяю базу…';
+            }
+
+            let scanned = 0;
+            let candidates = 0;
             let fixed = 0;
             let failed = 0;
+            let offset = 0;
+            const pageSize = 400;
             const changedIds = [];
 
+            function isUuid(value) {
+                return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value || '').trim());
+            }
+
+            async function repairOne(row) {
+                const corrected = correctedLegacyTagTeamParticipants(row);
+                if (!corrected || !isUuid(row && row.id)) return { skipped: true };
+                candidates++;
+
+                const updateResult = await withDbTimeout(
+                    supabaseClient.from('matches').update({ participants: corrected }).eq('id', row.id).select('id,participants'),
+                    25000,
+                    { data: null, error: { message: 'Supabase не подтвердил обновление за 25 секунд.' } }
+                );
+
+                let saved = Array.isArray(updateResult && updateResult.data)
+                    ? updateResult.data.find(function (item) { return String(item.id) === String(row.id); }) || null
+                    : null;
+
+                // Пустой ответ PATCH не считаем успехом: проверяем сохранённое значение отдельным SELECT.
+                if (!saved && !(updateResult && updateResult.error)) {
+                    const verify = await withDbTimeout(
+                        supabaseClient.from('matches').select('id,participants').eq('id', row.id).maybeSingle(),
+                        12000,
+                        { data: null, error: { message: 'Не удалось проверить результат обновления.' } }
+                    );
+                    if (!verify.error && verify.data && String(verify.data.participants || '') === corrected) saved = verify.data;
+                }
+
+                if (saved && String(saved.participants || '') === corrected) {
+                    (allMatches || []).forEach(function (item) {
+                        if (String(item && item.id) === String(row.id)) item.participants = corrected;
+                    });
+                    changedIds.push(String(row.id));
+                    return { fixed: true };
+                }
+                return { failed: true, error: updateResult && updateResult.error ? updateResult.error.message : 'Запись не подтвердила новое значение.' };
+            }
+
             try {
-                for (const row of targets) {
-                    const corrected = correctedLegacyTagTeamParticipants(row);
-                    const result = await withDbTimeout(
-                        supabaseClient.from('matches').update({ participants: corrected }).eq('id', row.id).select('*'),
-                        20000,
-                        { data: null, error: { message: 'Supabase не подтвердил обновление за 20 секунд.' } }
+                // Supabase/PostgREST может отдавать только первые 1000 строк без пагинации.
+                // Идём по id страницами; offset увеличиваем на фактическое число полученных строк.
+                while (true) {
+                    const pageResult = await withDbTimeout(
+                        supabaseClient.from('matches')
+                            .select('id,participants,match_type')
+                            .order('id', { ascending: true })
+                            .range(offset, offset + pageSize - 1),
+                        30000,
+                        { data: null, error: { message: 'Не удалось загрузить страницу базы через 30 секунд.' } }
                     );
 
-                    let saved = Array.isArray(result && result.data)
-                        ? result.data.find(function (item) { return String(item.id) === String(row.id); }) || null
-                        : null;
+                    if (pageResult && pageResult.error) throw new Error(pageResult.error.message || 'Ошибка чтения базы.');
+                    const rows = Array.isArray(pageResult && pageResult.data) ? pageResult.data : [];
+                    if (!rows.length) break;
+                    scanned += rows.length;
 
-                    // Пустой ответ UPDATE не считаем успехом: перепроверяем фактическое значение в БД.
-                    if (!saved) {
-                        const check = await withDbTimeout(
-                            supabaseClient.from('matches').select('*').eq('id', row.id).maybeSingle(),
-                            10000,
-                            { data: null, error: { message: 'Не удалось проверить результат обновления.' } }
-                        );
-                        if (!check.error && check.data && String(check.data.participants || '') === corrected) {
-                            saved = check.data;
-                        }
+                    const work = rows.filter(function (row) {
+                        return isUuid(row && row.id) && Boolean(correctedLegacyTagTeamParticipants(row));
+                    });
+
+                    // Небольшие параллельные группы ускоряют обновление и не перегружают Supabase.
+                    for (let index = 0; index < work.length; index += 5) {
+                        const group = work.slice(index, index + 5);
+                        const results = await Promise.all(group.map(repairOne));
+                        results.forEach(function (result) {
+                            if (result.fixed) fixed++;
+                            else if (result.failed) failed++;
+                        });
                     }
 
-                    if (saved && String(saved.participants || '') === corrected) {
-                        row.participants = corrected;
-                        fixed++;
-                        changedIds.push(String(row.id));
-                    } else {
-                        failed++;
-                    }
+                    offset += rows.length;
+                    if (offset > 250000) throw new Error('Остановлено защитным пределом: проверено более 250 000 строк.');
                 }
 
                 tagTeamRepairFinished = true;
                 if (fixed > 0) {
-                    writeMatchesCache((allMatches || []).filter(function (row) {
-                        return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String((row && row.id) || ''));
-                    }));
-                    showToast('Исправлено прошлых командных матчей: ' + fixed + (failed ? '. Не удалось обновить: ' + failed + '.' : '.'));
+                    const cached = readMatchesCache() || [];
+                    cached.forEach(function (item) {
+                        const local = (allMatches || []).find(function (match) { return String(match && match.id) === String(item && item.id); });
+                        if (local) item.participants = local.participants;
+                    });
+                    if (cached.length) writeMatchesCache(cached);
+                    if (syncChannel) syncChannel.postMessage('updated');
                     if (currentMatchId && changedIds.indexOf(String(currentMatchId)) !== -1) {
-                        loadSingleMatch(currentMatchId);
+                        await loadSingleMatch(currentMatchId);
                     } else if (currentView === 'list') {
                         renderMatchesTable();
                     } else if (currentView === 'shows') {
@@ -4281,17 +4351,22 @@ const WMD_CRITERIA_FIELDS = [
                     } else {
                         renderHomeSections();
                     }
-                } else if (failed > 0) {
-                    showToast('Найдены матчи с неправильными разделителями, но Supabase не разрешил обновить ' + failed + ' записей. Проверьте права UPDATE.');
-                } else {
-                    showToast('Проверка завершена: командных матчей с ошибочным "vs" не найдено.');
                 }
+
+                const summary = 'Проверено записей базы: ' + scanned + '. Найдено ошибочных командных матчей: ' + candidates + '. Исправлено: ' + fixed + '.';
+                showToast(summary + (failed ? ' Не удалось обновить: ' + failed + ' — проверьте права UPDATE.' : ''));
+                if (repairBtn) repairBtn.textContent = fixed ? ('Исправлено: ' + fixed) : 'Проверка завершена';
             } catch (error) {
-                tagTeamRepairFinished = false;
+                tagTeamAutoRepairStarted = false;
                 console.error('Legacy tag-team participant repair failed:', error);
-                showToast('Не удалось исправить старые командные матчи: ' + (error && error.message ? error.message : 'ошибка базы данных'));
+                showToast('Проверка остановилась после ' + scanned + ' записей. Исправлено: ' + fixed + '. Ошибка: ' + (error && error.message ? error.message : 'ошибка базы данных'));
+                if (repairBtn) repairBtn.textContent = 'Повторить исправление';
             } finally {
                 tagTeamRepairRunning = false;
+                if (repairBtn) {
+                    repairBtn.disabled = false;
+                    if (!repairBtn.textContent || repairBtn.textContent === 'Проверяю базу…') repairBtn.textContent = oldButtonText || 'Исправить команды';
+                }
             }
         }
 
@@ -4404,12 +4479,6 @@ const WMD_CRITERIA_FIELDS = [
                 row.rating_cagematch = editorial.rating_cagematch;
                 row.notes = editorial.notes;
             });
-
-            // Обычно admin-сессия подтверждается уже после первого чтения; если она готова раньше,
-            // выполняем ту же проверку здесь.
-            if (isAdmin && matchesDatabaseLoaded) {
-                await repairLegacyTagTeamParticipants();
-            }
 
             populateShowFilter(allMatches);
             const presetShow = urlParams.get('show');
@@ -6449,6 +6518,12 @@ let participantsOriginalValue = '';
             });
 
             document.getElementById('addMatchBtn').addEventListener('click', () => openMatchModal(null));
+            const repairTagTeamsBtn = document.getElementById('repairTagTeamsBtn');
+            if (repairTagTeamsBtn) {
+                repairTagTeamsBtn.addEventListener('click', function () {
+                    repairLegacyTagTeamParticipants(true);
+                });
+            }
             document.addEventListener('click', function (event) {
                 const deleteBtn = event.target.closest ? event.target.closest('.admin-photo-delete') : null;
                 if (deleteBtn) {
