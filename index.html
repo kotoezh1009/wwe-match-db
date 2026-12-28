@@ -3289,11 +3289,14 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             if (exact) return exact;
 
             const normalized = plainName.toLowerCase().replace(/\s+/g, ' ').trim();
-            if (/\bcollision\b/.test(normalized) || /\bholiday\s+bash\b/.test(normalized)) {
+            if (/\bcollision\b/.test(normalized)) {
                 return SHOW_LOGOS['collision'];
             }
             if (/\bdynamite\b/.test(normalized)) {
                 return SHOW_LOGOS['dynamite'];
+            }
+            if (/\bholiday\s+bash\b/.test(normalized)) {
+                return SHOW_LOGOS['collision'];
             }
             return null;
         }
