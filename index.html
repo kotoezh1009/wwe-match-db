@@ -5026,7 +5026,8 @@ const WMD_CRITERIA_FIELDS = [
             let href = 'index.html?view=shows&promo=' + encodeURIComponent(promo.id) + '&family=' + encodeURIComponent(fam.family);
             if (pleYear) href += '&year=' + encodeURIComponent(pleYear);
             return '<a class="show-card show-card--ple" href="' + href + '">' +
-                (hasLogo ? '<div class="show-card-logo">' + showLogoHtml(fam.family) + '</div>' : '<div class="show-card-name">' + escapeHtml(fam.family) + '</div>') +
+                (hasLogo ? '<div class="show-card-logo">' + showLogoHtml(fam.family) + '</div>' : '') +
+                '<div class="show-card-name">' + escapeHtml(fam.family) + '</div>' +
                 (fam.lastDate ? '<div class="show-card-meta">последний выпуск: ' + escapeHtml(formatDateRu(fam.lastDate)) + '</div>' : '') +
                 '<div class="show-card-meta">выпусков: ' + fam.editions + ' \u00B7 матчей в базе: ' + fam.count + '</div>' +
                 '</a>';
