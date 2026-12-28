@@ -4333,7 +4333,7 @@ const WMD_CRITERIA_FIELDS = [
                     if (offset > 250000) throw new Error('Остановлено защитным пределом: проверено более 250 000 строк.');
                 }
 
-                tagTeamRepairFinished = true;
+                tagTeamAutoRepairStarted = true;
                 if (fixed > 0) {
                     const cached = readMatchesCache() || [];
                     cached.forEach(function (item) {
