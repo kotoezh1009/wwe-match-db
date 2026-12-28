@@ -1336,6 +1336,9 @@
 .show-card{display:block;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:12px;padding:16px;color:var(--text-primary);text-decoration:none;text-align:center}
 .show-card:hover{border-color:var(--red-primary)}
 .show-card-logo .show-logo{height:44px;max-width:180px;width:auto}
+.match-logo-preview{display:flex;align-items:center;min-height:44px;margin-top:8px;padding:8px 10px;background:var(--bg-surface);border:1px solid var(--border-color);border-radius:8px}
+.match-logo-preview .show-logo{display:block;max-height:42px;max-width:180px;width:auto;object-fit:contain}
+.match-logo-preview-empty{color:var(--text-muted);font-size:.82rem}
 .show-card--ple .show-card-logo,.show-card--edition .show-card-logo{min-height:88px;display:flex;align-items:center;justify-content:center}
 .show-card--ple .show-card-logo .show-logo,.show-card--edition .show-card-logo .show-logo{height:88px;max-width:100%;width:auto;object-fit:contain}
 .show-card--ple,.show-card--edition{padding:20px 16px}
@@ -1539,7 +1542,8 @@
 
                         <div class="form-group">
                             <label class="form-label" for="f_show_name">Шоу *</label>
-                            <input id="f_show_name" type="text" class="input" placeholder="Например: RAW" required>
+                            <input id="f_show_name" type="text" class="input" placeholder="Например: AEW Dynamite или WWE Raw" required>
+                            <div id="matchLogoPreview" class="match-logo-preview"><span class="match-logo-preview-empty">Логотип появится после выбора шоу</span></div>
                         </div>
 
                         <div class="form-group">
@@ -3272,21 +3276,32 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
         }
 
 
+        function showNameWithoutPromotionPrefix(showName) {
+            return String(showName || '').trim().replace(/^(?:WWE|AEW|AAA|TNA|NJPW)\\s+/i, '').trim();
+        }
+
         function showLogoHtml(showName, extraClass) {
-            const rawText = (showName || '').trim();
-            const src = SHOW_LOGOS[rawText.toLowerCase()];
+            const rawText = String(showName || '').trim();
+            const plainName = showNameWithoutPromotionPrefix(rawText);
+            const src = SHOW_LOGOS[rawText.toLowerCase()] || SHOW_LOGOS[plainName.toLowerCase()];
             if (!src) return escapeHtml(rawText);
             return '<img loading="lazy" decoding="async" class="show-logo ' + (extraClass || '') + '" src="' + src + '" alt="' + escapeHtml(rawText) + '" title="' + escapeHtml(rawText) + '">';
         }
 
-        // Для AAA, TNA и NJPW используем логотип промоушена.
-        // Для WWE и AEW сохраняем логотип конкретного шоу или PLE.
+        // Логотип шоу определяется по названию, а при отсутствии отдельного
+        // изображения используется логотип самого промоушена.
         function promotionLogoHtml(match, extraClass) {
             const promotionId = promotionIdForMatch(match);
             if (['aaa', 'tna', 'njpw'].includes(String(promotionId || '').toLowerCase())) {
                 return showLogoHtml(promotionId, extraClass);
             }
-            return showLogoHtml(match && match.show_name, extraClass);
+            const showName = String(match && match.show_name || '').trim();
+            const plainName = showNameWithoutPromotionPrefix(showName);
+            if (SHOW_LOGOS[showName.toLowerCase()] || SHOW_LOGOS[plainName.toLowerCase()]) {
+                return showLogoHtml(showName, extraClass);
+            }
+            if (promotionId && SHOW_LOGOS[promotionId]) return showLogoHtml(promotionId, extraClass);
+            return showLogoHtml(showName, extraClass);
         }
 
         const WRESTLER_PHOTO_OVERRIDES_KEY = 'wmd_wrestler_photo_overrides_v1';
@@ -4496,12 +4511,39 @@ const WMD_CRITERIA_FIELDS = [
             ].indexOf(fam) !== -1;
         }
 
+        function normalizedPromotionShowName(showName) {
+            return showNameWithoutPromotionPrefix(showName).normalize('NFKC')
+                .toLowerCase().replace(/\\s+/g, ' ').trim();
+        }
+
+        function detectPromotionIdFromShowName(showName) {
+            const name = String(showName || '').trim();
+            if (!name) return null;
+            const normalized = normalizedPromotionShowName(name);
+            const weeklyPromo = PROMOTIONS.find(function (promo) {
+                return (promo.weekly || []).some(function (weeklyName) {
+                    return normalizedPromotionShowName(weeklyName) === normalized;
+                });
+            });
+            if (weeklyPromo) return weeklyPromo.id;
+
+            const plainName = showNameWithoutPromotionPrefix(name);
+            if (isWwePleShow(plainName) || isNxtPleFamily(pleFamilyName(plainName))) return 'wwe';
+            if (isAewPleShow(plainName)) return 'aew';
+            if (isAaaPleShow(plainName)) return 'aaa';
+            if (isTnaPleShow(plainName)) return 'tna';
+            if (isNjpWPleShow(plainName)) return 'njpw';
+            return null;
+        }
+
         function promotionIdForMatch(match) {
             const storedPromo = String(match && match.promotion_id || '').trim().toLowerCase();
             if (storedPromo && PROMOTIONS.some(function (p) { return p.id === storedPromo; })) {
                 return storedPromo;
             }
             const name = String(match && match.show_name || '').trim();
+            const detected = detectPromotionIdFromShowName(name);
+            if (detected) return detected;
             const legacy = PROMOTIONS.find(function (p) { return p.id !== 'wwe' && promoOwnsShow(p, name); });
             if (legacy) return legacy.id;
             if (match && promoOwnsShow(PROMOTIONS.find(function (p) { return p.id === 'wwe'; }), name, match)) return 'wwe';
@@ -4510,22 +4552,23 @@ const WMD_CRITERIA_FIELDS = [
 
         function promoOwnsShow(promo, showName, match) {
             if (!promo || !showName) return false;
-            const normalizedShow = String(showName).trim().toLowerCase();
+            const normalizedShow = normalizedPromotionShowName(showName);
             const isWeekly = (promo.weekly || []).some(function (name) {
-                return String(name).trim().toLowerCase() === normalizedShow;
+                return normalizedPromotionShowName(name) === normalizedShow;
             });
+            const plainName = showNameWithoutPromotionPrefix(showName);
             // Узнаваемые WWE-шоу должны оставаться в каталоге WWE даже если
             // в старой строке БД ошибочно сохранён другой promotion_id.
-            if (promo.id === 'wwe' && (isWeekly || isWwePleShow(showName) || isNxtPleFamily(pleFamilyName(showName)))) return true;
+            if (promo.id === 'wwe' && (isWeekly || isWwePleShow(plainName) || isNxtPleFamily(pleFamilyName(plainName)))) return true;
             if (isWeekly) return true;
             const storedPromo = String(match && match.promotion_id || '').trim().toLowerCase();
             if (storedPromo && PROMOTIONS.some(function (p) { return p.id === storedPromo; })) {
                 return storedPromo === String(promo.id).toLowerCase();
             }
-            if (promo.id === 'aew') return isAewPleShow(showName);
-            if (promo.id === 'aaa') return isAaaPleShow(showName);
-            if (promo.id === 'tna') return isTnaPleShow(showName);
-            if (promo.id === 'njpw') return isNjpWPleShow(showName);
+            if (promo.id === 'aew') return isAewPleShow(plainName);
+            if (promo.id === 'aaa') return isAaaPleShow(plainName);
+            if (promo.id === 'tna') return isTnaPleShow(plainName);
+            if (promo.id === 'njpw') return isNjpWPleShow(plainName);
             if (promo.id === 'wwe') return false;
             return false;
         }
@@ -5699,7 +5742,10 @@ let participantsOriginalValue = '';
 
             document.getElementById('f_match_date').value = (match ? match.match_date : '') || '';
             document.getElementById('f_show_name').value = (match ? match.show_name : '') || '';
-            document.getElementById('f_promotion_id').value = promotionIdForMatch(match);
+            const promotionSelect = document.getElementById('f_promotion_id');
+            promotionSelect.value = promotionIdForMatch(match) || '';
+            promotionSelect.dataset.userSelected = 'false';
+            syncPromotionFromShowInput();
             setParticipantFormValues(match);
             const matchTypeSelect = document.getElementById('f_match_type');
             const savedMatchType = (match ? match.match_type : '') || 'One-on-One';
@@ -5730,6 +5776,37 @@ let participantsOriginalValue = '';
             document.getElementById('f_notes').value = (match ? prematchNoteFor(match) : '') || '';
 
             document.getElementById('matchModal').classList.remove('hidden');
+        }
+
+        function syncPromotionFromShowInput() {
+            const showInput = document.getElementById('f_show_name');
+            const promotionSelect = document.getElementById('f_promotion_id');
+            if (!showInput || !promotionSelect) return;
+            const detected = detectPromotionIdFromShowName(showInput.value);
+            if (detected && promotionSelect.dataset.userSelected !== 'true') {
+                promotionSelect.value = detected;
+            }
+            updateMatchLogoPreview();
+        }
+
+        function updateMatchLogoPreview() {
+            const preview = document.getElementById('matchLogoPreview');
+            const showInput = document.getElementById('f_show_name');
+            const promotionSelect = document.getElementById('f_promotion_id');
+            if (!preview || !showInput || !promotionSelect) return;
+            const showName = showInput.value.trim();
+            if (!showName) {
+                preview.innerHTML = '<span class="match-logo-preview-empty">Логотип появится после выбора шоу</span>';
+                return;
+            }
+            const detected = detectPromotionIdFromShowName(showName);
+            const promotionId = promotionSelect.value || detected || '';
+            const logoHtml = promotionLogoHtml({ show_name: showName, promotion_id: promotionId }, 'match-logo-preview-image');
+            if (logoHtml.indexOf('<img') !== -1) {
+                preview.innerHTML = logoHtml;
+            } else {
+                preview.innerHTML = '<span class="match-logo-preview-empty">Для этого названия логотип пока не найден</span>';
+            }
         }
 
         async function handleMatchFormSubmit(e) {
@@ -6151,6 +6228,18 @@ let participantsOriginalValue = '';
             });
             document.getElementById('deleteMatchBtn').addEventListener('click', handleDeleteCurrentMatch);
             document.getElementById('matchForm').addEventListener('submit', handleMatchFormSubmit);
+            const showNameInput = document.getElementById('f_show_name');
+            const promotionSelect = document.getElementById('f_promotion_id');
+            if (showNameInput) {
+                showNameInput.addEventListener('input', syncPromotionFromShowInput);
+                showNameInput.addEventListener('change', syncPromotionFromShowInput);
+            }
+            if (promotionSelect) {
+                promotionSelect.addEventListener('change', function () {
+                    promotionSelect.dataset.userSelected = 'true';
+                    updateMatchLogoPreview();
+                });
+            }
             WMD_CRITERIA_FIELDS.forEach(function (field) {
                 const el = document.getElementById(field.id);
                 if (el) el.addEventListener('input', updateWmdAveragePreview);
