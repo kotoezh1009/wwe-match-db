@@ -6274,7 +6274,10 @@ let participantsOriginalValue = '';
                 showToast('Не найдена кнопка сохранения. Закройте форму и откройте её заново.');
                 return;
             }
+            if (saveBtn.disabled) return;
+            const originalSaveButtonText = saveBtn.textContent || 'Сохранить';
             saveBtn.disabled = true;
+            saveBtn.textContent = 'Сохранение…';
 
             let error = null;
             let criteriaFallbackUsed = false;
@@ -6304,10 +6307,23 @@ let participantsOriginalValue = '';
             }
             // Ответ PATCH/INSERT с return=representation может прийти пустым, если SELECT-политика
             // не отдаёт строку роли authenticated. Тогда проверяем результат публичным чтением.
-            async function readRowPublic(id) {
+            function buildSavedRow(p, id, preferredBase) {
+                let base = preferredBase || null;
+                if (!base && currentDetailMatch && String(currentDetailMatch.id) === String(id)) base = currentDetailMatch;
+                if (!base) base = (allMatches || []).find(function (m) { return String(m.id) === String(id); }) || null;
+                if (!base) base = (readMatchesCache() || []).find(function (m) { return String(m.id) === String(id); }) || null;
+                return Object.assign({}, base || {}, p || {}, { id: id });
+            }
+            function payloadSelectColumns(p) {
+                return ['id'].concat(Object.keys(p || {})).filter(function (value, index, list) {
+                    return list.indexOf(value) === index;
+                }).join(',');
+            }
+            async function readRowPublic(id, p) {
                 try {
-                    const r = await withDbTimeout(supabaseClient.from('matches').select('*').eq('id', id).maybeSingle(),
-                        8000, { data: null, error: { message: 'timeout' } });
+                    const r = await withDbTimeout(
+                        supabaseClient.from('matches').select(payloadSelectColumns(p)).eq('id', id).maybeSingle(),
+                        5000, { data: null, error: { message: 'timeout' } });
                     return (!r.error && r.data) ? r.data : null;
                 } catch (_) { return null; }
             }
@@ -6321,15 +6337,15 @@ let participantsOriginalValue = '';
                 if (editingMatchId && isUuidId(editingMatchId)) {
                     // return=representation: при отказе RLS PostgREST отвечает 200 с ПУСТЫМ массивом,
                     // то есть «успех» без записи. Пустой ответ = ошибка, иначе UI врёт «сохранено».
-                    const upd = await supabaseClient.from('matches').update(p).eq('id', editingMatchId).select('*');
+                    const upd = await supabaseClient.from('matches').update(p).eq('id', editingMatchId).select('id');
                     if (upd.error) return upd;
-                    if (Array.isArray(upd.data) && upd.data.length === 1) {
-                        savedRow = upd.data[0];
+                    if (Array.isArray(upd.data) && upd.data.length === 1 && upd.data[0].id) {
+                        savedRow = buildSavedRow(p, editingMatchId);
                         return { data: savedRow, error: null };
                     }
-                    const reread = await readRowPublic(editingMatchId);
+                    const reread = await readRowPublic(editingMatchId, p);
                     if (rowMatchesPayload(reread, p)) {
-                        savedRow = reread;
+                        savedRow = buildSavedRow(p, editingMatchId);
                         return { data: savedRow, error: null };
                     }
                     return { data: null, error: { message: 'Изменения не записаны: база не обновила строку (нет прав на UPDATE в таблице matches или строка удалена).' } };
@@ -6342,24 +6358,24 @@ let participantsOriginalValue = '';
                 const embeddedOriginal = editingMatchId ? embeddedMatchById(editingMatchId) : null;
                 if (embeddedOriginal) {
                     try {
-                        const existing = await supabaseClient.from('matches').select('*')
+                        const existing = await supabaseClient.from('matches').select('id,match_date,show_name,participants')
                             .eq('match_date', embeddedOriginal.match_date)
                             .eq('show_name', embeddedOriginal.show_name);
                         if (!existing.error && existing.data) {
                             const k = embeddedMatchKey(embeddedOriginal);
                             const copy = existing.data.find(function (m) { return embeddedMatchKey(m) === k; });
                             if (copy && copy.id) {
-                                const updated = await supabaseClient.from('matches').update(p).eq('id', copy.id).select('*');
+                                const updated = await supabaseClient.from('matches').update(p).eq('id', copy.id).select('id');
                                 if (updated.error) return updated;
-                                if (Array.isArray(updated.data) && updated.data.length === 1) {
+                                if (Array.isArray(updated.data) && updated.data.length === 1 && updated.data[0].id) {
                                     savedEmbeddedCopyId = copy.id;
-                                    savedRow = updated.data[0];
+                                    savedRow = buildSavedRow(p, copy.id, embeddedOriginal);
                                     return { data: savedRow, error: null };
                                 }
-                                const rereadCopy = await readRowPublic(copy.id);
+                                const rereadCopy = await readRowPublic(copy.id, p);
                                 if (rowMatchesPayload(rereadCopy, p)) {
                                     savedEmbeddedCopyId = copy.id;
-                                    savedRow = rereadCopy;
+                                    savedRow = buildSavedRow(p, copy.id, embeddedOriginal);
                                     return { data: savedRow, error: null };
                                 }
                                 return { data: null, error: { message: 'Изменения не записаны: база не обновила строку (нет прав на UPDATE в таблице matches или строка удалена).' } };
@@ -6367,11 +6383,12 @@ let participantsOriginalValue = '';
                         }
                     } catch (_) { /* нет доступа к списку — пробуем обычную вставку */ }
                 }
-                const result = await supabaseClient.from('matches').insert([p]).select('*').single();
+                const embeddedBase = embeddedOriginal || null;
+                const result = await supabaseClient.from('matches').insert([p]).select('id').single();
                 if (!result.error && result.data && result.data.id) {
-                    savedRow = result.data;
+                    savedRow = buildSavedRow(p, result.data.id, embeddedBase);
                     if (editingMatchId && !isUuidId(editingMatchId)) savedEmbeddedCopyId = result.data.id;
-                    return result;
+                    return { data: savedRow, error: null };
                 }
                 // POST может быть принят базой, но ответ потеряться по дороге до браузера.
                 // При любой ошибке после INSERT проверяем запись по ключевым данным и полному payload,
@@ -6379,7 +6396,7 @@ let participantsOriginalValue = '';
                 if (result.error) {
                     try {
                         const probe = await withDbTimeout(
-                            supabaseClient.from('matches').select('*')
+                            supabaseClient.from('matches').select(payloadSelectColumns(p))
                                 .eq('match_date', p.match_date)
                                 .eq('show_name', p.show_name)
                                 .order('created_at', { ascending: false }),
@@ -6389,9 +6406,9 @@ let participantsOriginalValue = '';
                         if (!probe.error && Array.isArray(probe.data)) {
                             const hit = probe.data.find(function (m) { return rowMatchesPayload(m, p); });
                             if (hit) {
-                                savedRow = hit;
+                                savedRow = buildSavedRow(p, hit.id, embeddedOriginal || null);
                                 if (editingMatchId && !isUuidId(editingMatchId)) savedEmbeddedCopyId = hit.id;
-                                return { data: hit, error: null };
+                                return { data: savedRow, error: null };
                             }
                         }
                     } catch (_) {}
@@ -6410,6 +6427,7 @@ let participantsOriginalValue = '';
                 firstResult = await saveWithTimeout(savePayload);
             } catch (submitErr) {
                 saveBtn.disabled = false;
+                saveBtn.textContent = originalSaveButtonText;
                 showToast('Ошибка сохранения: ' + ((submitErr && submitErr.message) ? submitErr.message : String(submitErr)));
                 return;
             }
@@ -6451,6 +6469,7 @@ let participantsOriginalValue = '';
             }
 
             saveBtn.disabled = false;
+            saveBtn.textContent = originalSaveButtonText;
 
             if (error) {
                 // кнопка уже разблокирована выше — форма снова пригодна для повторной попытки
