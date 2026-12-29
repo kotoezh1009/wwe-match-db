@@ -3379,14 +3379,14 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             const src = showLogoSource(rawText);
             if (!src) return escapeHtml(rawText);
             const plainName = showNameWithoutPromotionPrefix(rawText);
-            const isTlcLogo = /^(?:tlc\\b|tables,?\\s*ladders)/i.test(plainName);
+            const isTlcLogo = /^(?:tlc\b|tables,?\s*ladders)/i.test(plainName);
             const fallbackKind = /^(?:roh|ring of honor)$/i.test(rawText)
                 ? 'roh'
-                : /^final battle(?:\\s+2026)?$/i.test(plainName) ? 'finalBattle' : '';
+                : /^final battle(?:\s+2026)?$/i.test(plainName) ? 'finalBattle' : '';
             const fallbackAttr = fallbackKind
-                ? ' onerror="this.onerror=null;this.src=\\'' + logoFallbackDataUri(fallbackKind) + '\\'"'
-                : (isTlcLogo && /^https?:\\/\\//i.test(src)
-                    ? ' onerror="this.onerror=null;this.src=\\'assets/wrestlers/wwe-tlc-logo.jpg\\'"'
+                ? ' onerror="this.onerror=null;this.src=\'' + logoFallbackDataUri(fallbackKind) + '\'"'
+                : (isTlcLogo && /^https?:\/\//i.test(src)
+                    ? ' onerror="this.onerror=null;this.src=\'assets/wrestlers/wwe-tlc-logo.jpg\'"'
                     : '');
             return '<img loading="lazy" decoding="async" class="show-logo ' + (extraClass || '') + '" src="' + src + '"' + fallbackAttr + ' alt="' + escapeHtml(rawText) + '" title="' + escapeHtml(rawText) + '">';
         }
@@ -4855,7 +4855,7 @@ const WMD_CRITERIA_FIELDS = [
             if (String(match && match.show_name || '').trim().toLowerCase() !== 'final battle 2026') return false;
             const id = String(match && match.id || '');
             const notes = String(match && match.notes || '');
-            return /^embedded-roh-final-battle-2026-0[1-5]$/.test(id) || /\\bZero Hour\\b/i.test(notes);
+            return /^embedded-roh-final-battle-2026-0[1-5]$/.test(id) || /\bZero Hour\b/i.test(notes);
         }
 
         function isPromotionPleShow(promo, showName) {
