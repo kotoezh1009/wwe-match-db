@@ -4015,9 +4015,9 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
         function participantsDisplayForMatch(match) {
             const participants = String((match && match.participants) || '');
             const matchType = String((match && match.match_type) || '')
-                .trim().toLowerCase().replace(/[\\s_]+/g, '-');
+                .trim().toLowerCase().replace(/[\s_]+/g, '-');
             if (matchType !== 'six-person-match') return participants;
-            return participants.replace(/\\s*&\\s*/g, ' vs ');
+            return participants.replace(/\s*&\s*/g, ' vs ');
         }
 
         function royalRumbleDisplayTitle(match) {
