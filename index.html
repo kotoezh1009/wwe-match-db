@@ -1539,6 +1539,7 @@
                                 <option value="aaa">AAA</option>
                                 <option value="tna">TNA</option>
                                 <option value="njpw">NJPW</option>
+                                <option value="roh">Ring of Honor</option>
                             </select>
                         </div>
 
@@ -3330,7 +3331,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
 
 
         function showNameWithoutPromotionPrefix(showName) {
-            return String(showName || '').trim().replace(/^(?:WWE|AEW|AAA|TNA|NJPW)\s+/i, '').trim();
+            return String(showName || '').trim().replace(/^(?:WWE|AEW|AAA|TNA|NJPW|ROH|Ring of Honor)\s+/i, '').trim();
         }
 
         // Возвращает логотип шоу по точному названию или по его серии.
@@ -4704,7 +4705,8 @@ const WMD_CRITERIA_FIELDS = [
             { id: 'aew', name: 'AEW', weekly: ['Dynamite', 'Collision'] },
             { id: 'aaa', name: 'AAA', weekly: ['AAA'] },
             { id: 'tna', name: 'TNA', weekly: ['Impact'] },
-            { id: 'njpw', name: 'NJPW', weekly: ['NJPW Strong'] }
+            { id: 'njpw', name: 'NJPW', weekly: ['NJPW Strong'] },
+            { id: 'roh', name: 'Ring of Honor', weekly: [] }
         ];
         const WEEKLY_SHOW_NAMES = ['Raw', 'SmackDown', 'NXT'];
         const ALL_PROMO_WEEKLY = PROMOTIONS.reduce(function (acc, p) { return acc.concat(p.weekly || []); }, []);
@@ -4726,6 +4728,11 @@ const WMD_CRITERIA_FIELDS = [
         function isNjpWPleShow(showName) {
             var fam = pleFamilyName(showName).replace(/\s+[\d.]+\s*$/, '').trim();
             return ['Wrestle Kingdom', 'Dominion', 'Sakura Genesis', 'G1 Climax', 'Best Of The Super Juniors', 'The New Beginning In Osaka'].indexOf(fam) !== -1;
+        }
+
+        function isRohPleShow(showName) {
+            var fam = pleFamilyName(showName).replace(/^ROH\s+/i, '').trim();
+            return ['Supercard of Honor', 'Death Before Dishonor', 'Final Battle', 'Best in the World', 'Glory By Honor', 'Anniversary Show', 'War of the Worlds', 'Global Wars', 'Honor Reigns Supreme'].indexOf(fam) !== -1;
         }
 
         function isNxtPleFamily(family) {
@@ -4763,8 +4770,8 @@ const WMD_CRITERIA_FIELDS = [
         function detectPromotionIdFromShowName(showName) {
             const name = String(showName || '').trim();
             if (!name) return null;
-            const explicitPrefix = name.match(/^(WWE|AEW|AAA|TNA|NJPW)\s+/i);
-            if (explicitPrefix) return explicitPrefix[1].toLowerCase();
+            const explicitPrefix = name.match(/^(WWE|AEW|AAA|TNA|NJPW|ROH|Ring of Honor)\s+/i);
+            if (explicitPrefix) return /^(?:ROH|Ring of Honor)$/i.test(explicitPrefix[1]) ? 'roh' : explicitPrefix[1].toLowerCase();
             const normalized = normalizedPromotionShowName(name);
             const weeklyPromo = PROMOTIONS.find(function (promo) {
                 return (promo.weekly || []).some(function (weeklyName) {
@@ -4787,6 +4794,7 @@ const WMD_CRITERIA_FIELDS = [
             if (isAaaPleShow(plainName)) return 'aaa';
             if (isTnaPleShow(plainName)) return 'tna';
             if (isNjpWPleShow(plainName)) return 'njpw';
+            if (isRohPleShow(plainName)) return 'roh';
             return null;
         }
 
@@ -4823,6 +4831,7 @@ const WMD_CRITERIA_FIELDS = [
             if (promo.id === 'aaa') return isAaaPleShow(plainName);
             if (promo.id === 'tna') return isTnaPleShow(plainName);
             if (promo.id === 'njpw') return isNjpWPleShow(plainName);
+            if (promo.id === 'roh') return isRohPleShow(plainName);
             if (promo.id === 'wwe') return false;
             return false;
         }
@@ -5053,7 +5062,7 @@ const WMD_CRITERIA_FIELDS = [
                     '<div class="shows-grid">' + PROMOTIONS.map(function (p) {
                         const owned = promoShowStats(p, stats);
                         const ownedMatches = Object.keys(owned).reduce(function (sum, name) { return sum + owned[name].count; }, 0);
-                        return '<a class="show-card" href="' + ((p.id === 'tna' || p.id === 'njpw') ? 'index.html?view=list&promo=' + encodeURIComponent(p.id) : 'index.html?view=shows&promo=' + encodeURIComponent(p.id)) + '">' +
+                        return '<a class="show-card" href="' + ((p.id === 'tna' || p.id === 'njpw' || p.id === 'roh') ? 'index.html?view=list&promo=' + encodeURIComponent(p.id) : 'index.html?view=shows&promo=' + encodeURIComponent(p.id)) + '">' +
                             (SHOW_LOGOS[String(p.name || '').trim().toLowerCase()] ? '<div class="show-card-logo">' + showLogoHtml(p.name) + '</div>' : '') +
                             '<div class="show-card-name">' + escapeHtml(p.name) + '</div>' +
                             '<div class="show-card-meta">шоу в базе: ' + Object.keys(owned).length + '</div>' +
@@ -5063,8 +5072,8 @@ const WMD_CRITERIA_FIELDS = [
                 return;
             }
 
-            // Для TNA и NJPW нет отдельного каталога PLE: открываем общий список матчей.
-            if (promo.id === 'tna' || promo.id === 'njpw') {
+            // Для TNA, NJPW и Ring of Honor открываем общий список матчей.
+            if (promo.id === 'tna' || promo.id === 'njpw' || promo.id === 'roh') {
                 window.location.replace('index.html?view=list&promo=' + encodeURIComponent(promo.id));
                 return;
             }
