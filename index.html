@@ -4954,6 +4954,7 @@ const WMD_CRITERIA_FIELDS = [
                     ? (isWwePleShow(name) || isNxtPleFamily(pleFamilyName(name)))
                     : promo.id === 'aew' ? isAewPleShow(name)
                     : promo.id === 'aaa' ? isAaaPleShow(name)
+                    : promo.id === 'roh' ? isRohPleShow(name)
                     : false;
                 if (!isPle) return;
                 if (!statsMap || !statsMap[name]) return;
