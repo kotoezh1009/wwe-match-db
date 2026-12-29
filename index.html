@@ -5175,9 +5175,18 @@ const WMD_CRITERIA_FIELDS = [
             const pleFamilies = pleFamiliesFor(promo, pleStats, pleYear);
             const wwePleFamilies = pleFamilies.filter(function (fam) { return !isNxtPleFamily(fam.family); });
             const nxtPleFamilies = pleFamilies.filter(function (fam) { return isNxtPleFamily(fam.family); });
-            const pleCards = wwePleFamilies.map(function (fam) {
-                return pleFamilyCardHtml(promo, fam, pleYear);
-            }).join('');
+            const pleCards = promo.id === 'roh'
+                ? (pleStats['Final Battle 2026'] ? (
+                    '<a class="show-card show-card--ple" href="index.html?view=list&show=' + encodeURIComponent('Final Battle 2026') + '">' +
+                    '<div class="show-card-logo">' + showLogoHtml('Final Battle 2026') + '</div>' +
+                    '<div class="show-card-name">Final Battle 2026</div>' +
+                    '<div class="show-card-meta">' + escapeHtml(formatDateRu(pleStats['Final Battle 2026'].lastDate)) + '</div>' +
+                    '<div class="show-card-meta">матчей в базе: ' + pleStats['Final Battle 2026'].count + '</div>' +
+                    '</a>'
+                  ) : '')
+                : wwePleFamilies.map(function (fam) {
+                    return pleFamilyCardHtml(promo, fam, pleYear);
+                }).join('');
             const nxtPleCards = nxtPleFamilies.map(function (fam) {
                 return pleFamilyCardHtml(promo, fam, pleYear);
             }).join('');
