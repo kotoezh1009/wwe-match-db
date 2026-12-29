@@ -992,13 +992,11 @@
             margin-bottom: 8px;
         }
         /* Дополнительные участники с обеих сторон разделяются vs по центру своей колонки. */
-        #participantsLeftList .participant-row + .participant-row,
-        #participantsRightList .participant-row + .participant-row {
+        .participants-side .participants-list .participant-row + .participant-row {
             position: relative;
             margin-top: 25px;
         }
-        #participantsLeftList .participant-row + .participant-row::before,
-        #participantsRightList .participant-row + .participant-row::before {
+        .participants-side .participants-list .participant-row + .participant-row::before {
             content: 'vs';
             position: absolute;
             left: 50%;
@@ -1011,12 +1009,10 @@
             text-align: center;
         }
 
-        .participants-editor.is-tag-team #participantsLeftList .participant-row + .participant-row,
-        .participants-editor.is-tag-team #participantsRightList .participant-row + .participant-row {
+        .participants-editor.is-tag-team .participants-side .participants-list .participant-row + .participant-row {
             margin-top: 8px;
         }
-        .participants-editor.is-tag-team #participantsLeftList .participant-row + .participant-row::before,
-        .participants-editor.is-tag-team #participantsRightList .participant-row + .participant-row::before {
+        .participants-editor.is-tag-team .participants-side .participants-list .participant-row + .participant-row::before {
             content: none;
             display: none;
         }
@@ -1123,7 +1119,7 @@
         }
         @media (max-width: 640px) {
             .participants-editor {
-                grid-template-columns: 1fr;
+                grid-template-columns: 1fr !important;
             }
             .participants-vs {
                 padding-top: 0;
@@ -1564,6 +1560,10 @@
                                 <option value="Tag Team 4 vs 4">Tag Team 4 vs 4</option>
                                 <option value="Tag Team 5 vs 5">Tag Team 5 vs 5</option>
                                 <option value="Tag Team 6 vs 6">Tag Team 6 vs 6</option>
+                                <option value="Triple Threat Tag Team Match">Triple Threat Tag Team Match</option>
+                                <option value="Fatal 4-Way Tag Team Match">Fatal 4-Way Tag Team Match</option>
+                                <option value="Five-Way Tag Team Match">Five-Way Tag Team Match</option>
+                                <option value="Six-Way Tag Team Match">Six-Way Tag Team Match</option>
                                 <option value="Battle Royal">Battle Royal</option>
                                 <option value="Royal Rumble">Royal Rumble</option>
                             </select>
@@ -1572,13 +1572,13 @@
                         <div class="form-group full">
                             <label class="form-label">Участники *</label>
                             <div class="participants-editor">
-                                <div class="participants-side">
+                                <div class="participants-side" data-side-key="left">
                                     <div class="participants-side-title">Слева</div>
                                     <div id="participantsLeftList" class="participants-list"></div>
                                     <button type="button" class="btn btn-sm participants-add-btn" data-add-side="left">+ Добавить противника</button>
                                 </div>
                                 <div class="participants-vs">vs</div>
-                                <div class="participants-side">
+                                <div class="participants-side" data-side-key="right">
                                     <div class="participants-side-title">Справа</div>
                                     <div id="participantsRightList" class="participants-list"></div>
                                     <button type="button" class="btn btn-sm participants-add-btn" data-add-side="right">+ Добавить противника</button>
@@ -5713,14 +5713,28 @@ let participantsOriginalValue = '';
         }
 
         function collectParticipantsFromForm() {
+            const matchType = String((document.getElementById('f_match_type') || {}).value || '').trim();
+            if (isMultiSideTagTeamMatch(matchType)) {
+                const editor = document.querySelector('.participants-editor');
+                const sideElements = editor ? Array.from(editor.children).filter(function (node) {
+                    return node.classList && node.classList.contains('participants-side');
+                }) : [];
+                const teams = sideElements.map(function (sideElement, index) {
+                    const key = sideElement.dataset.sideKey || (index === 0 ? 'left' : (index === 1 ? 'right' : 'team' + (index + 1)));
+                    return getParticipantValues(key);
+                });
+                if (teams.length < 3 || teams.some(function (team) { return !team.length; })) {
+                    throw new Error('Заполните участников каждой команды.');
+                }
+                return teams.map(function (team) { return team.join(' & '); }).join(' vs ');
+            }
             const left = getParticipantValues('left');
             const right = getParticipantValues('right');
             if (!left.length || !right.length) {
                 throw new Error('Заполните участников слева и справа.');
             }
-            const matchType = String((document.getElementById('f_match_type') || {}).value || '').trim();
             const isTagTeam = /^tag team \d+ vs \d+$/i.test(matchType);
-            // В тег-матче участники внутри обеих команд соединяются через &, между командами — vs.
+            // В обычном тег-матче участники двух команд соединяются через &, между командами — vs.
             return left.join(' & ') + ' vs ' + right.join(isTagTeam ? ' & ' : ' vs ');
         }
 
@@ -6048,7 +6062,7 @@ let participantsOriginalValue = '';
             removeBtn.setAttribute('aria-label', 'Убрать участника');
             removeBtn.addEventListener('click', function () {
                 row.remove();
-                const list = document.getElementById(side === 'left' ? 'participantsLeftList' : 'participantsRightList');
+                const list = participantListElement(side);
                 if (list && !list.querySelector('.participant-input')) {
                     addParticipantRow(side, '');
                 }
@@ -6064,18 +6078,98 @@ let participantsOriginalValue = '';
             return row;
         }
 
+        function participantListElement(side) {
+            const key = String(side || '');
+            const id = key === 'left' ? 'participantsLeftList'
+                : (key === 'right' ? 'participantsRightList'
+                    : (/^team\d+$/i.test(key) ? 'participantsTeam' + key.replace(/\D/g, '') + 'List' : ''));
+            return id ? document.getElementById(id) : null;
+        }
+
+        function createParticipantSide(index) {
+            const sideKey = 'team' + index;
+            const side = document.createElement('div');
+            side.className = 'participants-side';
+            side.dataset.sideKey = sideKey;
+            const title = document.createElement('div');
+            title.className = 'participants-side-title';
+            title.textContent = 'Команда ' + index;
+            const list = document.createElement('div');
+            list.className = 'participants-list';
+            list.id = 'participantsTeam' + index + 'List';
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'btn btn-sm participants-add-btn';
+            button.dataset.addSide = sideKey;
+            button.textContent = '+ Добавить напарника';
+            button.addEventListener('click', function () {
+                const input = addParticipantRow(sideKey, '');
+                if (input) input.focus();
+            });
+            side.appendChild(title);
+            side.appendChild(list);
+            side.appendChild(button);
+            return side;
+        }
+
+        function ensureParticipantSideCount(count) {
+            const editor = document.querySelector('.participants-editor');
+            if (!editor) return [];
+            let sides = Array.from(editor.children).filter(function (node) {
+                return node.classList && node.classList.contains('participants-side');
+            });
+            if (sides.length < 2) return sides;
+            sides[0].dataset.sideKey = 'left';
+            sides[1].dataset.sideKey = 'right';
+            while (sides.length < count) {
+                const separator = document.createElement('div');
+                separator.className = 'participants-vs';
+                separator.textContent = 'vs';
+                editor.appendChild(separator);
+                const side = createParticipantSide(sides.length + 1);
+                editor.appendChild(side);
+                sides.push(side);
+            }
+            while (sides.length > count && sides.length > 2) {
+                sides[sides.length - 1].remove();
+                sides.pop();
+                const separator = editor.lastElementChild;
+                if (separator && separator.classList.contains('participants-vs')) separator.remove();
+            }
+            const columns = [];
+            for (let i = 0; i < sides.length; i++) {
+                if (i > 0) columns.push('auto');
+                columns.push('minmax(0, 1fr)');
+            }
+            editor.style.gridTemplateColumns = columns.join(' ');
+            editor.classList.toggle('is-multi-team', sides.length > 2);
+            return sides;
+        }
+
         function addParticipantRow(side, value) {
-            const list = document.getElementById(side === 'left' ? 'participantsLeftList' : 'participantsRightList');
+            const list = participantListElement(side);
             if (!list) return null;
             list.appendChild(createParticipantRow(side, value));
             const lastRow = list.lastElementChild;
             return lastRow ? lastRow.querySelector('.participant-input') : list.querySelector('.participant-input');
         }
 
+        function isMultiSideTagTeamMatch(type) {
+            const value = String(type || '').trim().toLowerCase();
+            return /^(triple threat|fatal 4-way|five-way|six-way) tag team match$/.test(value);
+        }
+
         function participantSlotsForMatchType(type) {
             const value = String(type || 'One-on-One').trim().toLowerCase();
             const tag = value.match(/^tag team (\d+) vs (\d+)$/i);
             if (tag) return [Number(tag[1]), Number(tag[2])];
+            const multiTagCounts = {
+                'triple threat tag team match': 3,
+                'fatal 4-way tag team match': 4,
+                'five-way tag team match': 5,
+                'six-way tag team match': 6
+            };
+            if (multiTagCounts[value]) return Array(multiTagCounts[value]).fill(2);
             if (value === 'triple threat') return [1, 2];
             if (value === 'fatal four-way') return [1, 3];
             if (value === 'five-way match') return [1, 4];
@@ -6088,22 +6182,20 @@ let participantsOriginalValue = '';
 
         function applyParticipantSlotsForMatchType(type) {
             const counts = participantSlotsForMatchType(type);
-            const isTagTeam = /^tag team \d+ vs \d+$/i.test(String(type || '').trim());
+            const isTagTeam = /^tag team \d+ vs \d+$/i.test(String(type || '').trim()) || isMultiSideTagTeamMatch(type);
+            const sides = ensureParticipantSideCount(counts.length);
             const editor = document.querySelector('.participants-editor');
             if (editor) editor.classList.toggle('is-tag-team', isTagTeam);
-            const sideTitles = document.querySelectorAll('.participants-side-title');
-            if (sideTitles.length >= 2) {
-                sideTitles[0].textContent = isTagTeam ? 'Команда 1' : 'Слева';
-                sideTitles[1].textContent = isTagTeam ? 'Команда 2' : 'Справа';
-            }
-            document.querySelectorAll('.participants-add-btn').forEach(function (button) {
-                button.textContent = isTagTeam ? '+ Добавить напарника' : '+ Добавить противника';
-            });
-            [['left', counts[0]], ['right', counts[1]]].forEach(function (entry) {
-                const side = entry[0], required = entry[1];
-                const list = document.getElementById(side === 'left' ? 'participantsLeftList' : 'participantsRightList');
+            sides.forEach(function (sideElement, index) {
+                const sideKey = sideElement.dataset.sideKey || (index === 0 ? 'left' : (index === 1 ? 'right' : 'team' + (index + 1)));
+                const title = sideElement.querySelector('.participants-side-title');
+                const button = sideElement.querySelector('.participants-add-btn');
+                const list = participantListElement(sideKey);
+                const required = counts[index] || 1;
+                if (title) title.textContent = isTagTeam ? 'Команда ' + (index + 1) : (index === 0 ? 'Слева' : 'Справа');
+                if (button) button.textContent = isTagTeam ? '+ Добавить напарника' : '+ Добавить противника';
                 if (!list) return;
-                while (list.querySelectorAll('.participant-input').length < required) addParticipantRow(side, '');
+                while (list.querySelectorAll('.participant-input').length < required) addParticipantRow(sideKey, '');
                 while (list.querySelectorAll('.participant-input').length > required) {
                     const rows = list.querySelectorAll('.participant-row');
                     if (rows.length <= required) break;
@@ -6114,35 +6206,55 @@ let participantsOriginalValue = '';
         }
 
         function setParticipantFormValues(match) {
-            const leftList = document.getElementById('participantsLeftList');
-            const rightList = document.getElementById('participantsRightList');
-            if (!leftList || !rightList) return;
-            leftList.innerHTML = '';
-            rightList.innerHTML = '';
-            let leftNames = [];
-            let rightNames = [];
-            if (match && match.participants) {
-                const sides = String(match.participants).split(/\s+vs\.?\s+/i);
-                const leftSide = sides[0] || '';
-                const rightSide = sides.slice(1).join(' vs ');
-                leftNames = wrestlerNamesFromSide(leftSide).map(function (p) { return p.name; });
-                rightNames = [];
-                sides.slice(1).forEach(function (opponent) {
-                    wrestlerNamesFromSide(opponent).forEach(function (p) { rightNames.push(p.name); });
+            const matchType = String((match && match.match_type) || 'One-on-One');
+            const multiTeam = isMultiSideTagTeamMatch(matchType);
+            const rawSides = match && match.participants ? String(match.participants).split(/\s+vs\.?\s+/i) : [];
+            const sideCount = multiTeam ? Math.max(participantSlotsForMatchType(matchType).length, rawSides.length) : 2;
+            const sideElements = ensureParticipantSideCount(sideCount);
+            const valuesBySide = [];
+            if (multiTeam) {
+                rawSides.forEach(function (rawSide, index) {
+                    let names = wrestlerNamesFromSide(rawSide).map(function (p) { return p.name; });
+                    if (names.length === 1 && /\(c\)/i.test(rawSide)) names[0] += ' (c)';
+                    valuesBySide[index] = names.length ? names : [''];
                 });
-                if (leftNames.length === 1 && /\(c\)/i.test(leftSide)) leftNames[0] += ' (c)';
-                if (rightNames.length === 1 && /\(c\)/i.test(rightSide)) rightNames[0] += ' (c)';
+                for (let i = 0; i < sideCount; i++) {
+                    if (!valuesBySide[i] || !valuesBySide[i].length) valuesBySide[i] = [''];
+                }
+            } else {
+                const leftSide = rawSides[0] || '';
+                const rightSide = rawSides.slice(1).join(' vs ');
+                let leftNames = [];
+                let rightNames = [];
+                if (match && match.participants) {
+                    leftNames = wrestlerNamesFromSide(leftSide).map(function (p) { return p.name; });
+                    rawSides.slice(1).forEach(function (opponent) {
+                        wrestlerNamesFromSide(opponent).forEach(function (p) { rightNames.push(p.name); });
+                    });
+                    if (leftNames.length === 1 && /\(c\)/i.test(leftSide)) leftNames[0] += ' (c)';
+                    if (rightNames.length === 1 && /\(c\)/i.test(rightSide)) rightNames[0] += ' (c)';
+                }
+                valuesBySide[0] = leftNames.length ? leftNames : [''];
+                valuesBySide[1] = rightNames.length ? rightNames : [''];
             }
-            if (!leftNames.length) leftNames = [''];
-            if (!rightNames.length) rightNames = [''];
-            leftNames.forEach(function (name) { addParticipantRow('left', name); });
-            rightNames.forEach(function (name) { addParticipantRow('right', name); });
+            sideElements.forEach(function (sideElement, index) {
+                const sideKey = sideElement.dataset.sideKey || (index === 0 ? 'left' : (index === 1 ? 'right' : 'team' + (index + 1)));
+                const list = participantListElement(sideKey);
+                if (!list) return;
+                list.innerHTML = '';
+                (valuesBySide[index] || ['']).forEach(function (name) { addParticipantRow(sideKey, name); });
+            });
             participantsOriginalValue = (match && match.participants) || '';
-            const cleanLeft = leftNames.filter(Boolean);
-            const cleanRight = rightNames.filter(Boolean);
-            participantsInitialValue = (cleanLeft.length && cleanRight.length)
-                ? cleanLeft.join(' & ') + ' vs ' + cleanRight.join(' & ')
-                : '';
+            if (multiTeam) {
+                const teamStrings = valuesBySide.map(function (names) { return (names || []).filter(Boolean).join(' & '); });
+                participantsInitialValue = teamStrings.every(Boolean) ? teamStrings.join(' vs ') : '';
+            } else {
+                const cleanLeft = (valuesBySide[0] || []).filter(Boolean);
+                const cleanRight = (valuesBySide[1] || []).filter(Boolean);
+                participantsInitialValue = (cleanLeft.length && cleanRight.length)
+                    ? cleanLeft.join(' & ') + ' vs ' + cleanRight.join(' & ')
+                    : '';
+            }
             updateParticipantsHidden();
         }
 
@@ -6156,7 +6268,6 @@ let participantsOriginalValue = '';
             promotionSelect.value = promotionIdForMatch(match) || '';
             promotionSelect.dataset.userSelected = 'false';
             syncPromotionFromShowInput();
-            setParticipantFormValues(match);
             const matchTypeSelect = document.getElementById('f_match_type');
             const savedMatchType = (match ? match.match_type : '') || 'One-on-One';
             if (savedMatchType && !Array.from(matchTypeSelect.options).some(function (option) { return option.value === savedMatchType; })) {
@@ -6166,6 +6277,7 @@ let participantsOriginalValue = '';
                 matchTypeSelect.appendChild(customOption);
             }
             matchTypeSelect.value = savedMatchType;
+            setParticipantFormValues(match);
             applyParticipantSlotsForMatchType(savedMatchType);
             document.getElementById('f_championship').value = (match ? championshipFor(match) : '') || '';
             document.getElementById('f_rating_cagematch').value =
