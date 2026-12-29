@@ -3008,6 +3008,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             'tlc 2019': 'https://m.media-amazon.com/images/M/MV5BYTAyMDEzYzEtY2IxOS00OTg4LWI3MWQtMjg4YjFmNTc3MWE3XkEyXkFqcGc%40._V1_.jpg',
             'tlc 2020': 'https://www.wwe.com/f/styles/og_image/public/2018/12/vmssg_f93yf--4f28d1d26958edd8f84d53b8aa2ddb1d.jpg', 'nxt tlc': __WMD_NXTLC_LOGO, 'worlds collide: doomsday 2026': __WMD_WCD_LOGO, 'worlds collide: doomsday': __WMD_WCD_LOGO, 'revolution': __WMD_REV_LOGO, 'revolution 2020': __WMD_REV_LOGO, 'revolution 2021': __WMD_REV_LOGO, 'revolution 2022': __WMD_REV_LOGO, 'revolution 2023': __WMD_REV_LOGO, 'revolution 2024': __WMD_REV_LOGO, 'revolution 2025': __WMD_REV_LOGO, 'revolution 2026': __WMD_REV_LOGO, 'guerra de titanes': __WMD_GT_LOGO, 'guerra de titanes 2026': __WMD_GT_LOGO, 'worlds end': __WMD_WE_LOGO, 'worlds end 2026': __WMD_WE_LOGO,
 
+            'roh': 'https://www.rohwrestling.com/sites/default/files/color/roh_wrestling-b349c50e/logo.svg', 'ring of honor': 'https://www.rohwrestling.com/sites/default/files/color/roh_wrestling-b349c50e/logo.svg',
             'raw': __WMD_IMG10,
             'monday night raw': __WMD_IMG10,
             'smackdown': __WMD_IMG6,
@@ -3381,7 +3382,7 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
         // изображения используется логотип самого промоушена.
         function promotionLogoHtml(match, extraClass) {
             const promotionId = promotionIdForMatch(match);
-            if (['aaa', 'tna', 'njpw'].includes(String(promotionId || '').toLowerCase())) {
+            if (['aaa', 'tna', 'njpw', 'roh'].includes(String(promotionId || '').toLowerCase())) {
                 return showLogoHtml(promotionId, extraClass);
             }
             const showName = String(match && match.show_name || '').trim();
