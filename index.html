@@ -4012,6 +4012,14 @@ const SHOW_LOGOS = { 'unbreakable 2005': __WMD_TNAUNB_LOGO, 'unbreakable': __WMD
             return parts;
         }
 
+        function participantsDisplayForMatch(match) {
+            const participants = String((match && match.participants) || '');
+            const matchType = String((match && match.match_type) || '')
+                .trim().toLowerCase().replace(/[\\s_]+/g, '-');
+            if (matchType !== 'six-person-match') return participants;
+            return participants.replace(/\\s*&\\s*/g, ' vs ');
+        }
+
         function royalRumbleDisplayTitle(match) {
             const type = String((match && match.match_type) || '');
             const parts = String((match && match.participants) || '').split(/\s+vs\.?\s+/i).filter(function (p) { return p.trim().length > 0; });
@@ -4683,7 +4691,7 @@ const WMD_CRITERIA_FIELDS = [
                         : '';
                     return '<a class="match-mini-card" href="index.html?id=' + encodeURIComponent(m.id) + '">' +
                         '<div class="match-mini-top"><span class="match-mini-date">' + escapeHtml(formatDateRu(m.match_date)) + '</span>' + promotionLogoHtml(m) + '</div>' +
-                        '<div class="match-mini-title">' + escapeHtml(royalRumbleDisplayTitle(m) || m.participants || '') + '</div>' +
+                        '<div class="match-mini-title">' + escapeHtml(royalRumbleDisplayTitle(m) || participantsDisplayForMatch(m)) + '</div>' +
                         (m.championship ? '<div class="match-mini-champ">' + escapeHtml(m.championship) + '</div>' : '') +
                         '<div class="match-mini-ratings">' + cmHtml + wmdPillHtml(m) + '</div>' +
                         '</a>';
@@ -5445,7 +5453,7 @@ const WMD_CRITERIA_FIELDS = [
                     <tr data-id="${escapeHtml(m.id)}" tabindex="0">
                         <td class="col-date">${formatDateRu(m.match_date)}</td>
                         <td class="col-show">${promotionLogoHtml(m)}</td>
-                        <td class="col-participants">${escapeHtml(royalRumbleDisplayTitle(m) || m.participants)}</td>
+                        <td class="col-participants">${escapeHtml(royalRumbleDisplayTitle(m) || participantsDisplayForMatch(m))}</td>
                         <td class="col-title">${escapeHtml(m.championship)}</td>
                         <td class="col-rating">${cmHtml}</td>
                         <td class="col-rating">${wmdHtml}</td>
@@ -5555,7 +5563,7 @@ const WMD_CRITERIA_FIELDS = [
             }
             if (data && data.id) recentSavedMatches[String(matchId)] = data;
             applyBuildStamp();
-            document.title = `${royalRumbleDisplayTitle(data) || data.participants} — WWE Match Database`;
+            document.title = `${royalRumbleDisplayTitle(data) || participantsDisplayForMatch(data)} — WWE Match Database`;
 
             if (isAdmin) {
                 document.getElementById('detailAdminActions').classList.remove('hidden');
@@ -5599,7 +5607,7 @@ const WMD_CRITERIA_FIELDS = [
                 ? '<h1 class="match-card-participants">' + escapeHtml(royalRumbleTitle) + '</h1>'
                 : (isMultiwayMatch
                 ? renderMultiwayParticipantsHtml(data, multiwayParts) + multiwayKind
-                : '<h1 class="match-card-participants">' + escapeHtml(data.participants) + '</h1>');
+                : '<h1 class="match-card-participants">' + escapeHtml(participantsDisplayForMatch(data)) + '</h1>');
 
             container.innerHTML = `
                 <article class="match-card">
